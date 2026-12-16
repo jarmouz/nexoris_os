@@ -137,7 +137,7 @@ fi
 def render_png(svg: Path, png: Path, width: int, height: int) -> None:
     """Rasterise an SVG with Qt (build dependency: python3-pyside6.qtsvg)."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QRectF
+    from PySide6.QtCore import QRectF, Qt
     from PySide6.QtGui import QGuiApplication, QImage, QPainter
     from PySide6.QtSvg import QSvgRenderer
 
@@ -145,7 +145,10 @@ def render_png(svg: Path, png: Path, width: int, height: int) -> None:
     renderer = QSvgRenderer(str(svg))
     if not renderer.isValid():
         raise SystemExit(f"invalid SVG: {svg}")
-    image = QImage(width, height, QImage.Format_RGB32)
+    # ARGB and an explicit fill: QImage memory is uninitialised, and transparent
+    # artwork (logos) would otherwise show garbage.
+    image = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+    image.fill(Qt.transparent)
     painter = QPainter(image)
     painter.setRenderHint(QPainter.Antialiasing)
     painter.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -156,6 +159,9 @@ def render_png(svg: Path, png: Path, width: int, height: int) -> None:
         raise SystemExit(f"could not write {png}")
 
 
+LNF = "/usr/share/plasma/look-and-feel/org.nexoris.desktop"
+
+
 def build_branding(work: Path) -> Package:
     p = Package("nexoris-branding", work)
     wall = "/usr/share/wallpapers/Nexoris"
@@ -164,12 +170,21 @@ def build_branding(work: Path) -> Package:
             png = Path(tmp) / f"{w}x{h}.png"
             render_png(BRAND / "wallpaper/nexoris-wallpaper.svg", png, w, h)
             p.add(png, f"{wall}/contents/images/{w}x{h}.png")
+        preview = Path(tmp) / "preview.png"
+        render_png(BRAND / "wallpaper/nexoris-wallpaper.svg", preview, 640, 360)
+        p.add(preview, f"{LNF}/contents/previews/preview.png")
         grub = Path(tmp) / "grub.png"
         render_png(BRAND / "wallpaper/nexoris-wallpaper.svg", grub, 1920, 1080)
         p.add(grub, "/usr/share/nexoris/branding/grub-background.png")
     p.write(f"{wall}/metadata.json",
             '{\n  "KPlugin": {\n    "Id": "Nexoris",\n    "Name": "NEXORIS Lattice",\n'
             '    "License": "CC-BY-SA-4.0",\n    "Authors": [{"Name": "NEXORIS OS Project"}]\n  }\n}\n')
+    # Global theme (look-and-feel package): NEXORIS defaults and first-login layout.
+    # A real copy, not a symlink: KPackage ignores files that resolve outside the package.
+    p.add(BRAND / "kde/look-and-feel/metadata.json", f"{LNF}/metadata.json")
+    p.add(BRAND / "kde/look-and-feel/defaults", f"{LNF}/contents/defaults")
+    p.add(BRAND / "kde/look-and-feel/layouts/org.kde.plasma.desktop-layout.js",
+          f"{LNF}/contents/layouts/org.kde.plasma.desktop-layout.js")
     p.add(BRAND / "logo/nexoris-mark.svg", "/usr/share/nexoris/branding/nexoris-mark.svg")
     p.add(BRAND / "logo/nexoris-wordmark.svg", "/usr/share/nexoris/branding/nexoris-wordmark.svg")
     p.add(BRAND / "logo/nexoris-mark.svg", "/usr/share/icons/hicolor/scalable/apps/nexoris.svg")
@@ -204,7 +219,7 @@ fi
               "NEXORIS OS visual identity\n"
               " Logo, wallpaper, KDE colour scheme, Konsole profile, SDDM and GRUB artwork,\n"
               " and the os-release identity (ID=nexoris, ID_LIKE=debian).",
-              extra="Recommends: fonts-inter, fonts-jetbrains-mono, sddm-theme-breeze\n")
+              extra="Recommends: fonts-inter, fonts-jetbrains-mono, sddm-theme-breeze, plasma-workspace\n")
     return p
 
 

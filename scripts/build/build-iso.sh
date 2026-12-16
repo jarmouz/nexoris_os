@@ -42,9 +42,13 @@ python3 "$REPO/scripts/packaging/build_debs.py" --out "$REPO/build/dist/debs"
 
 # 2. Fresh live-build tree
 log "preparing work directory $WORK"
+CACHE="$REPO/build/cache/$PROFILE"   # live-build package/bootstrap cache survives clean rebuilds
+mkdir -p "$(dirname "$CACHE")"
+if [ -d "$WORK/cache" ] && [ "${NEXORIS_KEEP_CACHE:-1}" = 1 ]; then rm -rf "$CACHE"; mv "$WORK/cache" "$CACHE"; fi
 if [ -d "$WORK" ]; then (cd "$WORK" && lb clean --purge >/dev/null 2>&1 || true); fi
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT"
+if [ -d "$CACHE" ] && [ "${NEXORIS_KEEP_CACHE:-1}" = 1 ]; then mv "$CACHE" "$WORK/cache"; log "reusing package cache"; fi
 cp -a "$REPO/build/live-build/auto" "$REPO/build/live-build/config" "$WORK/"
 mkdir -p "$WORK/config/packages.chroot" "$WORK/config/rootfs" "$WORK/config/apt"
 cp "$REPO"/build/dist/debs/nexoris-*_all.deb "$WORK/config/packages.chroot/"

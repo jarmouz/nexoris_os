@@ -9,6 +9,10 @@ dpkg-query -W -f='${Status}' nexoris-control-center 2>/dev/null | grep -q "insta
 [ "$(stat -c %U /usr/libexec/nexoris/nexoris-helper)" = root ] || fail "helper not root-owned"
 find /usr/share/nexoris/catalog -type f -perm /022 | grep -q . && fail "catalog is group/world writable"
 grep -q '^ID=nexoris' /usr/lib/os-release || fail "os-release identity not applied"
+grep -q "^NEXORIS OS" /etc/issue || fail "console identity (/etc/issue) not applied"
+grep -q "^ID=nexoris" /etc/os-release || fail "/etc/os-release still identifies another distribution"
+grep -q "^LookAndFeelPackage=org.nexoris.desktop" /etc/xdg/kdeglobals || fail "NEXORIS global theme not selected"
+[ -f /usr/share/plasma/look-and-feel/org.nexoris.desktop/contents/layouts/org.kde.plasma.desktop-layout.js ] || fail "NEXORIS look-and-feel layout missing"
 [ -f /etc/nexoris/nftables.nft ] || fail "firewall ruleset missing"
 if dpkg-query -W -f='${Status}' openssh-server 2>/dev/null | grep -q "install ok installed"; then
     fail "openssh-server must not be preinstalled"

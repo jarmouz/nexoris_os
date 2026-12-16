@@ -104,3 +104,65 @@ def test_no_contrib_archive_area():
     """contrib's firmware-*-installer packages fetch blobs from third-party hosts during the build."""
     config = (LB / "auto/config").read_text()
     assert '--archive-areas "main non-free-firmware"' in config
+
+
+@pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh not installed")
+def test_zsh_environment_sources_cleanly(tmp_path):
+    """Sourcing the NEXORIS zsh config and running the prompt hook must print nothing to stderr."""
+    script = (f"source {REPO}/config/system/terminal/nexoris.zsh; _nexoris_precmd; "
+              "NEXORIS_PROJECT=demo _nexoris_precmd; print -P \"$PROMPT\" >/dev/null")
+    result = subprocess.run(["zsh", "-f", "-c", script], capture_output=True, text=True,
+                            env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "TERM": "xterm-256color"})
+    assert result.returncode == 0 and result.stderr == "", result.stderr
+
+
+BOOT = LB / "config/bootloaders"
+
+
+def test_bootloader_splash_is_nexoris_and_renders(tmp_path):
+    svg = BOOT / "splash.svg"
+    text = svg.read_text()
+    assert "NEXORIS" in text
+    # live-build fills @VERSION@ from the bootstrap's Debian os-release in the
+    # binary stage, which would print the Debian version on a NEXORIS menu.
+    assert "@" not in re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    rsvg = shutil.which("rsvg-convert")
+    if not rsvg:
+        pytest.skip("rsvg-convert (librsvg2-bin) not installed")
+    out = tmp_path / "splash.png"
+    subprocess.run([rsvg, "--width", "800", "--height", "600", str(svg), "-o", str(out)], check=True)
+    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_bootloader_menus_use_nexoris_theme():
+    theme = (BOOT / "grub-pc/live-theme/theme.txt").read_text()
+    assert 'desktop-image: "../splash.png"' in theme
+    assert "#00D4FF" in theme
+    stdmenu = (BOOT / "syslinux_common/stdmenu.cfg").read_text()
+    assert "menu background splash.png" in stdmenu
+    assert "#ff00d4ff" in stdmenu
+
+
+def test_console_identity_hook():
+    hook = LB / "config/hooks/normal/0520-nexoris-identity.hook.chroot"
+    assert hook.stat().st_mode & 0o111
+    assert "/etc/issue" in hook.read_text()
+    verify = (LB / "config/hooks/normal/0900-nexoris-verify.hook.chroot").read_text()
+    assert "/etc/issue" in verify
+
+
+def test_identity_hook_rebuilds_etc_os_release(tmp_path):
+    """live-build leaves a Debian /etc/os-release; the hook must replace it."""
+    hook = (LB / "config/hooks/normal/0520-nexoris-identity.hook.chroot").read_text()
+    (tmp_path / "usr/lib").mkdir(parents=True)
+    (tmp_path / "etc").mkdir()
+    (tmp_path / "usr/lib/os-release").write_text((REPO / "config/system/os/os-release").read_text())
+    (tmp_path / "etc/os-release").write_text('NAME="Debian GNU/Linux"\nID=debian\nIMAGE_ID=live\nBUILD_ID=20260101T000000Z\n')
+    script = hook.replace("/usr/lib/os-release", f"{tmp_path}/usr/lib/os-release") \
+                 .replace("/etc/os-release", f"{tmp_path}/etc/os-release") \
+                 .replace("/etc/issue", f"{tmp_path}/etc/issue")
+    subprocess.run(["sh", "-e", "-c", script], check=True)
+    result = (tmp_path / "etc/os-release").read_text()
+    assert "ID=nexoris" in result and "ID=debian" not in result
+    assert "IMAGE_ID=live" in result and "BUILD_ID=20260101T000000Z" in result
+    assert (tmp_path / "etc/issue").read_text().startswith("NEXORIS OS")

@@ -11,6 +11,9 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | K3 | hashcat has no GPU inside VMware/VirtualBox | CPU-only cracking in VMs | inherent |
 | K4 | Calamares uses `calamares-settings-debian` | the installer shows Debian branding and defaults | Phase 3 (NEXORIS Calamares branding) |
 | K5 | Plymouth uses a stock Debian theme | boot splash is not NEXORIS-branded | Phase 3 |
+| K7 | Boot menu entries keep live-build's generic labels ("Live system (amd64)"); the menu background, colours and console banner are NEXORIS | cosmetic | Phase 3 (custom `binary_grub_cfg`/syslinux templates) |
+| K8 | No installer entry in the boot menu: installation is started from the live desktop (Calamares) | users must boot the live system to install | by design (debian-installer is disabled); documented in INSTALLATION.md |
+| K9 | **AppArmor profiles are not loaded in the live session.** Debian's `apparmor.service` skips itself on the live overlay (`ConditionPathExists=!/run/live/overlay/work`); nftables and auditd do start | live session runs without AppArmor confinement; installed systems are expected to load profiles (installation not yet tested) | open — Phase 8: evaluate loading profiles on overlayfs; never weaken this silently |
 | K6 | `ID=nexoris` in os-release may make vendor installers that check `ID=debian` refuse to run | rare third-party install failures | mitigated by `ID_LIKE=debian` and `DEBIAN_VERSION_CODENAME=trixie` |
 
 ## Control Center (Milestone 1)
@@ -33,4 +36,7 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | B1 | ISO build is not bit-for-bit reproducible (mirror state, live-build timestamps); the NEXORIS `.deb`s are | Phase 9: snapshot.debian.org pinning |
 | B2 | VMware/VirtualBox OVA production (Packer) is designed but not implemented | Phase 9 |
 | B3 | Boot tests run under QEMU TCG when KVM is unavailable: slow, and timing-sensitive | acceptable for CI; use KVM runners for releases |
+| B5 | The live-build `contrib` area pulls firmware *installer* packages (e.g. `firmware-b43-installer`) that download from third-party hosts at install time; builds behind an allow-listed proxy fail | `contrib` is excluded; a test enforces it |
+| B6 | `boot_test.py serial` relies on journald forwarding to the serial console; under TCG the live system needs ~5–10 min to reach `graphical.target` | use KVM runners for routine CI |
+| B7 | Under TCG, `plasma-ksplash.service` hits its 40 s start timeout (the desktop is not ready in time); the session still starts. ksplash was verified to load Breeze's splash with the NEXORIS global theme | re-check under KVM |
 | B4 | VMware Workstation and VirtualBox have not been tested by the project yet | manual test cases in Phase 9 |

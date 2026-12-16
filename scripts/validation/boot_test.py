@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -32,6 +33,7 @@ OVMF_VARS = Path("/usr/share/OVMF/OVMF_VARS_4M.fd")
 OVMF_VARS_MS = Path("/usr/share/OVMF/OVMF_VARS_4M.ms.fd")
 
 SERIAL_SUCCESS = ("Reached target graphical.target", "Reached target Graphical Interface")
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 SERIAL_FAILURES = ("Kernel panic", "Unable to find a medium containing a live file system",
                    "emergency mode", "Failed to start sddm")
 
@@ -163,7 +165,10 @@ def main() -> int:
         initrd = extract(args.iso, "/live/initrd.img", tmp / "initrd.img")
         cmd += ["-machine", "q35", "-kernel", str(kernel), "-initrd", str(initrd),
                 "-append", "boot=live components hostname=nexoris username=nexoris console=ttyS0,115200 "
-                           "systemd.show_status=1 apparmor=1 security=apparmor",
+                           "systemd.show_status=1 systemd.log_color=0 apparmor=1 security=apparmor "
+                           # systemd stops writing status to the console once a getty owns
+                           # ttyS0; journald forwarding keeps later milestones visible.
+                           "systemd.journald.forward_to_console=1 systemd.journald.max_level_console=info",
                 "-drive", f"file={args.iso},media=cdrom,if=none,id=cd0", "-device", "ahci,id=ahci",
                 "-device", "ide-cd,drive=cd0,bus=ahci.0"]
 
@@ -185,20 +190,33 @@ def main() -> int:
                 detail = "screen blank at boot-menu time"
             else:
                 monitor.cmd("sendkey ret")
+                booted_at = time.time()
+                # Dense captures early (bootloader/kernel errors flash by), sparse later.
+                schedule = [3, 8, 15, 30, 60, 120] + list(range(240, args.timeout, 180))
                 shots = 0
-                while time.time() - start < args.timeout and proc.poll() is None:
-                    time.sleep(120)
+                for offset in schedule:
+                    while time.time() - booted_at < offset and proc.poll() is None:
+                        time.sleep(1)
+                    if proc.poll() is not None:
+                        break
                     shots += 1
-                    monitor.screenshot(out / f"{shots + 1:02d}-t{int(time.time() - start)}s.png")
-                result = "PASS" if proc.poll() is None else "FAIL"
-                detail = (f"bootloader menu rendered and the default entry was booted; {shots} screenshots "
-                          f"over {int(time.time() - start)} s — inspect them for the desktop")
+                    try:
+                        monitor.screenshot(out / f"{shots + 1:02d}-boot+{offset}s.png")
+                    except OSError:
+                        break
+                alive = proc.poll() is None
+                result = "PASS" if alive else "FAIL"
+                detail = (f"bootloader menu rendered; default entry booted; VM still running after "
+                          f"{int(time.time() - booted_at)} s ({shots} screenshots) — inspect them for the desktop"
+                          if alive else
+                          f"VM reset or powered off {int(time.time() - booted_at)} s after the boot entry was "
+                          f"selected (QEMU runs with -no-reboot); last screenshot shows the state before it")
         else:
             while time.time() - start < args.timeout:
                 if proc.poll() is not None:
                     detail = "QEMU exited"
                     break
-                text = serial_log.read_text(errors="replace") if serial_log.exists() else ""
+                text = ANSI.sub("", serial_log.read_text(errors="replace")) if serial_log.exists() else ""
                 bad = next((f for f in SERIAL_FAILURES if f in text), None)
                 if bad:
                     detail = f"failure marker in serial log: {bad!r}"

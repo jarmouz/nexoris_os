@@ -1,0 +1,52 @@
+# NEXORIS OS GRUB theme (derived from live-build's live-theme; colours from the NEXORIS design tokens)
+desktop-image: "../splash.png"
+title-color: "#ffffff"
+title-font: "Unifont Regular 16"
+title-text: ""
+message-font: "Unifont Regular 16"
+terminal-font: "Unifont Regular 16"
+
+#help bar at the bottom
++ label {
+        top = 100%-50
+        left = 0
+        width = 100%
+        height = 20
+        text = "@KEYMAP_SHORT@"
+        align = "center"
+        color = "#8A97AA"
+	font = "Unifont Regular 16"
+}
+
+#boot menu
++ boot_menu {
+        left = 10%
+        width = 80%
+        top = 52%
+        height = 48%-80
+        item_color = "#8A97AA"
+	item_font = "Unifont Regular 16"
+        selected_item_color= "#00D4FF"
+	selected_item_font = "Unifont Regular 16"
+        item_height = 16
+        item_padding = 0
+        item_spacing = 4
+	icon_width = 0
+	icon_heigh = 0
+	item_icon_space = 0
+}
+
+#progress bar
++ progress_bar {
+        id = "__timeout__"
+        left = 15%
+        top = 100%-80
+        height = 16
+        width = 70%
+        font = "Unifont Regular 16"
+        text_color = "#E6EDF5"
+        fg_color = "#00D4FF"
+        bg_color = "#121821"
+        border_color = "#2F7BFF"
+        text = "@TIMEOUT_NOTIFICATION_LONG@"
+}

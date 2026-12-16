@@ -94,3 +94,46 @@ def test_control_center_installs_into_scratch_root(debs, tmp_path):
                              "--unpack", str(debs["nexoris-control-center"])], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (root / "usr/libexec/nexoris/nexoris-helper").exists()
+
+
+def test_svg_rasteriser_keeps_transparency(tmp_path):
+    pytest.importorskip("PySide6.QtSvg")
+    # In a child process: render_png creates a QGuiApplication, and a Qt
+    # application object in this process would break the QApplication-based
+    # GUI tests that run later in the same session.
+    out = tmp_path / "mark.png"
+    code = (
+        "import sys; sys.path.insert(0, sys.argv[1]);"
+        "from build_debs import render_png; from pathlib import Path;"
+        "render_png(Path(sys.argv[2]), Path(sys.argv[3]), 256, 256);"
+        "from PySide6.QtGui import QImage; img = QImage(sys.argv[3]);"
+        "print((img.pixel(2, 2) >> 24) & 0xFF, (img.pixel(128, 128) >> 24) & 0xFF)"
+    )
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    res = subprocess.run([sys.executable, "-c", code, str(REPO / "scripts/packaging"),
+                          str(REPO / "config/branding/logo/nexoris-mark.svg"), str(out)],
+                         capture_output=True, text=True, env=env, check=True)
+    corner, centre = map(int, res.stdout.split())
+    assert corner == 0       # transparent corner, not uninitialised memory
+    assert centre == 0xFF    # opaque centre
+
+
+def test_branding_ships_nexoris_global_theme(debs, tmp_path):
+    files = contents(debs["nexoris-branding"])
+    lnf = "/usr/share/plasma/look-and-feel/org.nexoris.desktop"
+    for rel in ("metadata.json", "contents/defaults", "contents/layouts/org.kde.plasma.desktop-layout.js",
+                "contents/previews/preview.png"):
+        mode = files[f"{lnf}/{rel}"][0]
+        # KPackage rejects files that resolve outside the package: no symlinks.
+        assert mode.startswith("-"), f"{rel} must be a regular file, got {mode}"
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-branding"]), str(tmp_path)], check=True)
+    import json
+    meta = json.loads((tmp_path / lnf.lstrip("/") / "metadata.json").read_text())
+    assert meta["KPackageStructure"] == "Plasma/LookAndFeel"
+    assert meta["KPlugin"]["Id"] == "org.nexoris.desktop"
+    defaults = (tmp_path / lnf.lstrip("/") / "contents/defaults").read_text()
+    assert "Image=Nexoris" in defaults and "ColorScheme=Nexoris" in defaults
+    kdeglobals = (tmp_path / "etc/xdg/kdeglobals").read_text()
+    assert "LookAndFeelPackage=org.nexoris.desktop" in kdeglobals
+    # The wallpaper package the theme names must exist.
+    assert (tmp_path / "usr/share/wallpapers/Nexoris/metadata.json").exists()

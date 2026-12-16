@@ -1,0 +1,22 @@
+#!/bin/sh
+# Console identity. /etc/issue and /etc/issue.net are base-files conffiles, so
+# they are edited here (an admin-owned change dpkg preserves on upgrade) rather
+# than shipped by a package, which would be a file conflict.
+set -e
+printf 'NEXORIS OS \\r (\\l)\n\n' > /etc/issue
+printf 'NEXORIS OS\n' > /etc/issue.net
+
+# live-build's bootstrap stage copies Debian's os-release to /etc/os-release as a
+# real file (diverted, so base-files upgrades cannot replace it) and appends the
+# live-image fields. That copy predates nexoris-branding, so desktop tools that
+# read /etc first (Plasma Welcome, KInfoCenter, hostnamectl) would say Debian.
+# Rebuild it from the NEXORIS /usr/lib/os-release, keeping the image fields.
+if grep -q '^ID=nexoris' /usr/lib/os-release; then
+    extra=$(grep -E '^(IMAGE_ID|BUILD_ID)=' /etc/os-release 2>/dev/null || true)
+    {
+        cat /usr/lib/os-release
+        [ -z "$extra" ] || printf '%s\n' "$extra"
+    } > /etc/os-release.nexoris
+    mv /etc/os-release.nexoris /etc/os-release
+    chmod 0644 /etc/os-release
+fi

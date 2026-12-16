@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{"Name": "NEXORIS OS Project"}],
+        "Category": "",
+        "Description": "NEXORIS OS global theme: Breeze Dark with the NEXORIS colour scheme and wallpaper",
+        "Id": "org.nexoris.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "NEXORIS"
+    },
+    "X-Plasma-APIVersion": "2"
+}

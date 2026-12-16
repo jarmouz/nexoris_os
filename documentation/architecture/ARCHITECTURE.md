@@ -468,6 +468,8 @@ VirtualBox runs need those hypervisors and are tracked as manual test cases (`te
 
 ### 11.4 Host hardening
 * AppArmor enabled (`apparmor=1 security=apparmor` on the kernel command line, `apparmor-profiles(-extra)`).
+  Debian does not load the profiles on a live overlay, so the **live session** runs unconfined; installed
+  systems are expected to load them — not yet verified, as disk installation is untested (KNOWN-ISSUES K9).
   A dedicated profile for `nexoris-helper` is Phase 8.
 * `sysctl`: `kptr_restrict=2`, `dmesg_restrict=1`, `unprivileged_bpf_disabled=1`, `bpf_jit_harden=2`,
   `yama.ptrace_scope=1`, protected links/fifos/regular files, `kexec_load_disabled=1`.
@@ -559,7 +561,9 @@ tested NEXORIS Control Center with the security baseline applied.
 | SQLite schema incl. hash-chained chain of custody | done, tested |
 | `nexoris-scope` CLI | done, tested |
 | Packages: control-center, branding, hardening, terminal | done; reproducibility tested |
-| live-build tree, profiles, hooks, staged build script, ISO validator | done; see the build report in `documentation/installation/BUILD-REPORT.md` |
-| Boot tests in QEMU (BIOS/UEFI) | not run in this environment (no KVM); next step |
+| live-build tree, profiles, hooks, staged build script, ISO validator (27 checks) | done; Core ISO built and validated — see `documentation/installation/BUILD-REPORT.md` |
+| NEXORIS boot menus (GRUB + ISOLINUX), console banner, Plasma global theme | done; verified in boot screenshots |
+| Boot tests in QEMU (TCG): UEFI + Secure Boot, BIOS, serial | executed; results in the build report |
+| Disk installation, VMware/VirtualBox, Offensive/Professional images | not yet executed (Phase 9 / next milestones) |
 
 See `KNOWN-ISSUES.md` for limitations.

@@ -40,6 +40,12 @@ else
     bad "EFI image /boot/grub/efi.img present"
 fi
 
+xorriso -osirrox on -indev "$ISO" -extract /boot/grub/live-theme/theme.txt "$TMP/theme.txt" \
+    -extract /isolinux/stdmenu.cfg "$TMP/stdmenu.cfg" -extract /boot/grub/splash.png "$TMP/splash.png" >/dev/null 2>&1
+check "GRUB menu uses the NEXORIS theme and splash" \
+    bash -c "grep -q '#00D4FF' '$TMP/theme.txt' && head -c 8 '$TMP/splash.png' | grep -q PNG"
+check "ISOLINUX menu uses the NEXORIS colours" grep -q 'ff00d4ff' "$TMP/stdmenu.cfg"
+
 xorriso -osirrox on -indev "$ISO" -extract /live/filesystem.squashfs "$TMP/fs.squashfs" >/dev/null 2>&1
 if [ ! -f "$TMP/fs.squashfs" ]; then
     bad "live/filesystem.squashfs present"
@@ -58,10 +64,14 @@ else
     check "build CA absent from image"                lacks '^/etc/nexoris-build'
     check "openssh-server not preinstalled"           lacks '^/usr/sbin/sshd$'
 
-    unsquashfs -d "$TMP/root" "$TMP/fs.squashfs" /usr/lib/os-release /etc/apt/apt.conf \
+    unsquashfs -d "$TMP/root" "$TMP/fs.squashfs" /usr/lib/os-release /etc/os-release /etc/apt/apt.conf /etc/issue /etc/xdg/kdeglobals \
         /usr/libexec/nexoris/nexoris-helper /var/lib/dpkg/status >/dev/null 2>&1
     check "os-release identifies NEXORIS (ID=nexoris, ID_LIKE=debian)" \
         bash -c "grep -q '^ID=nexoris' '$TMP/root/usr/lib/os-release' && grep -q '^ID_LIKE=debian' '$TMP/root/usr/lib/os-release'"
+    check "/etc/os-release identifies NEXORIS (read first by desktop tools)" grep -q '^ID=nexoris' "$TMP/root/etc/os-release"
+    check "Plasma global theme is NEXORIS" grep -q '^LookAndFeelPackage=org.nexoris.desktop' "$TMP/root/etc/xdg/kdeglobals"
+    check "NEXORIS look-and-feel package installed" has /usr/share/plasma/look-and-feel/org.nexoris.desktop/contents/defaults
+    check "console banner (/etc/issue) says NEXORIS OS" grep -q '^NEXORIS OS' "$TMP/root/etc/issue"
     check "no build proxy in /etc/apt/apt.conf" bash -c "! grep -qi 'proxy\|CAInfo' '$TMP/root/etc/apt/apt.conf' 2>/dev/null"
     check "helper is mode 0755"  bash -c "[ \"\$(unsquashfs -lls '$TMP/fs.squashfs' usr/libexec/nexoris/nexoris-helper | awk '/nexoris-helper/{print \$1}')\" = '-rwxr-xr-x' ]"
     check "helper owned by root" bash -c "unsquashfs -lls '$TMP/fs.squashfs' usr/libexec/nexoris/nexoris-helper | grep nexoris-helper | grep -q ' root/root '"
@@ -69,7 +79,7 @@ else
         n=$(grep -c '^Status: install ok installed' "$TMP/root/var/lib/dpkg/status")
         ok "$n packages installed in the image"
         broken=$(grep -c '^Status: .* \(half-configured\|half-installed\|unpacked\)' "$TMP/root/var/lib/dpkg/status" || true)
-        [ "${broken:-0}" -eq 0 ] && ok "no half-installed packages" || bad "$broken half-installed packages"
+        if [ "${broken:-0}" -eq 0 ]; then ok "no half-installed packages"; else bad "$broken half-installed packages"; fi
     fi
 fi
 

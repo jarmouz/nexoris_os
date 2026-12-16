@@ -10,5 +10,5 @@ TerminalApplication=konsole
 Theme=breeze-dark
 
 [KDE]
-LookAndFeelPackage=org.kde.breezedark.desktop
+LookAndFeelPackage=org.nexoris.desktop
 SingleClick=false

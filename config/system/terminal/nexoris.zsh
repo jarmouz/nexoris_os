@@ -28,7 +28,7 @@ zstyle ':vcs_info:git:*' formats ' %F{141}⎇ %b%f'
 _nexoris_precmd() {
   vcs_info
   local vpn=""
-  for i in /sys/class/net/wg* /sys/class/net/tun*(N); do
+  for i in /sys/class/net/wg*(N) /sys/class/net/tun*(N); do
     [[ -e $i ]] && vpn=" %F{46}⛨ vpn%f" && break
   done
   _NX_VPN=$vpn
