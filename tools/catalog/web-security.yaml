@@ -1,0 +1,183 @@
+# NEXORIS OS tool catalog — Web Application Security
+# Debian package names verified against the Debian 13.8 (trixie) main index dated 2026-11-21.
+category:
+  id: web-security
+  name: Web Application Security
+  description: Intercepting proxies, scanners, content discovery and TLS assessment.
+tools:
+  - id: burpsuite-community
+    name: Burp Suite Community Edition
+    description: Intercepting HTTP proxy and manual web testing toolkit.
+    homepage: https://portswigger.net/burp/communitydownload
+    source: https://portswigger.net/burp/communitydownload
+    license: LicenseRef-PortSwigger-EULA
+    tier: advanced
+    maintenance: active
+    risk: active
+    launcher: gui
+    binaries: [BurpSuiteCommunity]
+    install: {method: vendor, url: "https://portswigger.net/burp/releases"}
+    notes: Proprietary, not redistributable in the ISO. The user downloads the vendor installer and accepts its EULA.
+    docs: https://portswigger.net/burp/documentation
+
+  - id: zaproxy
+    name: ZAP
+    description: Open-source web application scanner and intercepting proxy.
+    homepage: https://www.zaproxy.org
+    source: https://github.com/zaproxy/zaproxy
+    license: Apache-2.0
+    tier: container
+    maintenance: active
+    risk: active
+    launcher: web
+    binaries: []
+    install: {method: container, image: "ghcr.io/zaproxy/zaproxy:stable"}
+    notes: Not packaged in Debian 13. Official image; the desktop launcher maps the GUI through webswing on 127.0.0.1.
+    docs: https://www.zaproxy.org/docs/
+
+  - id: nikto
+    name: Nikto
+    description: Web server scanner for dangerous files, outdated software and misconfiguration.
+    homepage: https://cirt.net/Nikto2
+    source: https://github.com/sullo/nikto
+    license: GPL-2.0-only
+    tier: optional
+    maintenance: active
+    risk: intrusive
+    launcher: cli
+    binaries: [nikto]
+    install: {method: git, repo: "https://github.com/sullo/nikto.git", entry: "program/nikto.pl"}
+    notes: Not in Debian 13 main. Runs from a git checkout with system Perl (libnet-ssleay-perl).
+    dependencies: [perl, libnet-ssleay-perl]
+    docs: https://github.com/sullo/nikto/wiki
+
+  - id: wapiti
+    name: Wapiti
+    description: Black-box web application vulnerability scanner.
+    homepage: https://wapiti-scanner.github.io
+    source: https://github.com/wapiti-scanner/wapiti
+    license: GPL-2.0-only
+    tier: optional
+    maintenance: active
+    risk: intrusive
+    launcher: cli
+    binaries: [wapiti]
+    install: {method: pipx, spec: "wapiti3"}
+    notes: Not packaged in Debian 13.
+    docs: https://wapiti-scanner.github.io
+
+  - id: sqlmap
+    name: sqlmap
+    description: Automated SQL injection detection and exploitation.
+    homepage: https://sqlmap.org
+    source: https://github.com/sqlmapproject/sqlmap
+    license: GPL-2.0-or-later
+    tier: core
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    binaries: [sqlmap]
+    install: {method: apt, package: sqlmap}
+    docs: https://github.com/sqlmapproject/sqlmap/wiki
+
+  - id: gobuster
+    name: Gobuster
+    description: Directory, DNS and virtual-host brute forcing.
+    homepage: https://github.com/OJ/gobuster
+    source: https://github.com/OJ/gobuster
+    license: Apache-2.0
+    tier: core
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [gobuster]
+    install: {method: apt, package: gobuster}
+    docs: https://github.com/OJ/gobuster#readme
+
+  - id: feroxbuster
+    name: feroxbuster
+    description: Fast recursive content discovery written in Rust.
+    homepage: https://epi052.github.io/feroxbuster-docs/
+    source: https://github.com/epi052/feroxbuster
+    license: MIT
+    tier: optional
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [feroxbuster]
+    install: {method: cargo, crate: feroxbuster}
+    notes: Not packaged in Debian 13. Debian's rustc 1.85 may be older than upstream's MSRV; use rustup if the build fails.
+    docs: https://epi052.github.io/feroxbuster-docs/
+
+  - id: dirsearch
+    name: dirsearch
+    description: Web path brute forcer.
+    homepage: https://github.com/maurosoria/dirsearch
+    source: https://github.com/maurosoria/dirsearch
+    license: GPL-2.0-only
+    tier: optional
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [dirsearch]
+    install: {method: apt, package: dirsearch}
+    docs: https://github.com/maurosoria/dirsearch#readme
+
+  - id: ffuf
+    name: ffuf
+    description: Fast web fuzzer.
+    homepage: https://github.com/ffuf/ffuf
+    source: https://github.com/ffuf/ffuf
+    license: MIT
+    tier: core
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [ffuf]
+    install: {method: apt, package: ffuf}
+    docs: https://github.com/ffuf/ffuf/wiki
+
+  - id: nuclei
+    name: Nuclei
+    description: Template-based vulnerability scanner.
+    homepage: https://projectdiscovery.io
+    source: https://github.com/projectdiscovery/nuclei
+    license: MIT
+    tier: optional
+    maintenance: active
+    risk: intrusive
+    launcher: cli
+    also_in: [vulnerability]
+    binaries: [nuclei]
+    install: {method: go, module: "github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"}
+    notes: Not packaged in Debian 13. Templates are downloaded separately (nuclei -update-templates).
+    docs: https://docs.projectdiscovery.io/tools/nuclei/overview
+
+  - id: wpscan
+    name: WPScan
+    description: WordPress security scanner.
+    homepage: https://wpscan.com
+    source: https://github.com/wpscanteam/wpscan
+    license: LicenseRef-WPScan-Public-Source
+    tier: container
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: []
+    install: {method: container, image: "docker.io/wpscanteam/wpscan:latest"}
+    notes: Not in Debian 13. The licence restricts commercial use; vulnerability data needs a free API token.
+    docs: https://github.com/wpscanteam/wpscan/wiki
+
+  - id: testssl
+    name: testssl.sh
+    description: TLS/SSL configuration and vulnerability checker.
+    homepage: https://testssl.sh
+    source: https://github.com/testssl/testssl.sh
+    license: GPL-2.0-only
+    tier: core
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [testssl]
+    install: {method: apt, package: testssl.sh}
+    docs: https://testssl.sh/doc/testssl.1.html

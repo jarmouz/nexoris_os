@@ -1,0 +1,8 @@
+// NEXORIS OS: install Debian security updates automatically, nothing else.
+// Change in the Control Center (Settings) or by editing this file.
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::SyslogEnable "true";

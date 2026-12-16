@@ -1,0 +1,3 @@
+# /etc/xdg/konsolerc — make the NEXORIS profile the default for new users.
+[Desktop Entry]
+DefaultProfile=Nexoris.profile

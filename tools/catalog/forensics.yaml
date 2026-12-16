@@ -1,0 +1,197 @@
+# NEXORIS OS tool catalog — Digital Forensics & Incident Response
+# Debian package names verified against the Debian 13.8 (trixie) main index dated 2026-11-21.
+category:
+  id: forensics
+  name: Digital Forensics & Incident Response
+  description: Disk and memory analysis, timelining, malware triage and evidence handling.
+tools:
+  - id: autopsy
+    name: Autopsy 4
+    description: Graphical digital forensics platform on top of The Sleuth Kit.
+    homepage: https://www.autopsy.com
+    source: https://github.com/sleuthkit/autopsy
+    license: Apache-2.0
+    tier: advanced
+    maintenance: active
+    risk: passive
+    launcher: gui
+    binaries: [autopsy]
+    install: {method: release, url: "https://github.com/sleuthkit/autopsy/releases", verify: "GPG signature (.asc) published upstream"}
+    notes: The Debian 'autopsy' package is the legacy 2.x web interface, not Autopsy 4. Autopsy 4 on Linux needs a Java 17 runtime and the matching sleuthkit-java .deb from upstream.
+    docs: https://sleuthkit.org/autopsy/docs/user-docs/latest/
+
+  - id: sleuthkit
+    name: The Sleuth Kit
+    description: File-system forensic analysis tools (fls, icat, mmls, tsk_recover...).
+    homepage: https://www.sleuthkit.org
+    source: https://github.com/sleuthkit/sleuthkit
+    license: CPL-1.0 AND IPL-1.0 AND GPL-2.0-or-later
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [fls, mmls, icat]
+    install: {method: apt, package: sleuthkit}
+    docs: https://wiki.sleuthkit.org
+
+  - id: volatility3
+    name: Volatility 3
+    description: Memory forensics framework.
+    homepage: https://volatilityfoundation.org
+    source: https://github.com/volatilityfoundation/volatility3
+    license: LicenseRef-VSL-1.0
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [vol]
+    install: {method: pipx, spec: "volatility3"}
+    notes: Not in Debian 13. Linux and macOS symbol tables are built separately (dwarf2json).
+    docs: https://volatility3.readthedocs.io
+
+  - id: yara
+    name: YARA
+    description: Pattern matching for malware identification and classification.
+    homepage: https://virustotal.github.io/yara/
+    source: https://github.com/VirusTotal/yara
+    license: BSD-3-Clause
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [yara]
+    install: {method: apt, package: yara}
+    docs: https://yara.readthedocs.io
+
+  - id: clamav
+    name: ClamAV
+    description: Antivirus engine for scanning evidence and files.
+    homepage: https://www.clamav.net
+    source: https://github.com/Cisco-Talos/clamav
+    license: GPL-2.0-only
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [clamscan]
+    install: {method: apt, package: clamav}
+    notes: freshclam is not enabled as a service by default; the DFIR workspace updates signatures on demand.
+    docs: https://docs.clamav.net
+
+  - id: velociraptor
+    name: Velociraptor
+    description: Endpoint visibility and DFIR collection platform (VQL).
+    homepage: https://docs.velociraptor.app
+    source: https://github.com/Velocidex/velociraptor
+    license: AGPL-3.0-only
+    tier: service
+    maintenance: active
+    risk: passive
+    launcher: web
+    binaries: [velociraptor]
+    install: {method: release, url: "https://github.com/Velocidex/velociraptor/releases", verify: "GPG signature (.sig) published upstream"}
+    notes: Not in Debian 13. 'velociraptor gui' runs a self-contained local instance bound to 127.0.0.1.
+    docs: https://docs.velociraptor.app
+
+  - id: plaso
+    name: Plaso (log2timeline)
+    description: Super-timeline generation from disk images and artefacts.
+    homepage: https://plaso.readthedocs.io
+    source: https://github.com/log2timeline/plaso
+    license: Apache-2.0
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [plaso-log2timeline, plaso-psort, plaso-pinfo]
+    install: {method: apt, package: plaso}
+    dependencies: [python3-plaso]
+    notes: Debian prefixes the commands with 'plaso-' (plaso-log2timeline, plaso-psort, plaso-pinfo); they ship in python3-plaso.
+    docs: https://plaso.readthedocs.io
+
+  - id: timesketch
+    name: Timesketch
+    description: Collaborative forensic timeline analysis.
+    homepage: https://timesketch.org
+    source: https://github.com/google/timesketch
+    license: Apache-2.0
+    tier: service
+    maintenance: active
+    risk: passive
+    launcher: web
+    binaries: []
+    install: {method: container, compose: "https://github.com/google/timesketch/tree/master/docker/release", port: 80}
+    notes: Runs OpenSearch, PostgreSQL and Redis. Needs 8 GB RAM or more. Bound to 127.0.0.1.
+    docs: https://timesketch.org/guides/admin/install/
+
+  - id: binwalk
+    name: Binwalk
+    description: Firmware analysis and embedded file extraction.
+    homepage: https://github.com/ReFirmLabs/binwalk
+    source: https://github.com/ReFirmLabs/binwalk
+    license: MIT
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [binwalk]
+    install: {method: apt, package: binwalk}
+    notes: Debian 13 ships the Python 2.4.x series; upstream v3 is a Rust rewrite.
+    docs: https://github.com/ReFirmLabs/binwalk/wiki
+
+  - id: foremost
+    name: Foremost
+    description: File carving by headers and footers.
+    homepage: https://foremost.sourceforge.net
+    source: https://foremost.sourceforge.net
+    license: LicenseRef-PublicDomain
+    tier: core
+    maintenance: stale
+    risk: passive
+    launcher: cli
+    binaries: [foremost]
+    install: {method: apt, package: foremost}
+    docs: https://manpages.debian.org/trixie/foremost/foremost.8.en.html
+
+  - id: exiftool
+    name: ExifTool
+    description: Read and write metadata in images, documents and media.
+    homepage: https://exiftool.org
+    source: https://github.com/exiftool/exiftool
+    license: Artistic-1.0-Perl OR GPL-1.0-or-later
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    also_in: [reconnaissance]
+    binaries: [exiftool]
+    install: {method: apt, package: libimage-exiftool-perl}
+    docs: https://exiftool.org/exiftool_pod.html
+
+  - id: ewf-tools
+    name: libewf tools
+    description: Acquire and verify Expert Witness (E01) forensic images.
+    homepage: https://github.com/libyal/libewf
+    source: https://github.com/libyal/libewf
+    license: LGPL-3.0-or-later
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [ewfacquire, ewfverify]
+    install: {method: apt, package: ewf-tools}
+    docs: https://github.com/libyal/libewf/wiki
+
+  - id: hashdeep
+    name: hashdeep
+    description: Recursive hashing and audit of evidence sets.
+    homepage: https://github.com/jessek/hashdeep
+    source: https://github.com/jessek/hashdeep
+    license: GPL-2.0-or-later
+    tier: core
+    maintenance: stale
+    risk: passive
+    launcher: cli
+    binaries: [hashdeep]
+    install: {method: apt, package: hashdeep}
+    docs: https://manpages.debian.org/trixie/hashdeep/hashdeep.1.en.html

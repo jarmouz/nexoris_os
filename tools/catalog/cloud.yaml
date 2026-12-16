@@ -1,0 +1,110 @@
+# NEXORIS OS tool catalog — Cloud & Container Security
+# Debian package names verified against the Debian 13.8 (trixie) main index dated 2026-11-21.
+category:
+  id: cloud
+  name: Cloud & Container Security
+  description: Cloud posture assessment, container runtimes and Kubernetes auditing.
+tools:
+  - id: prowler
+    name: Prowler
+    description: Security best-practice assessment for AWS, Azure, GCP and Kubernetes.
+    homepage: https://prowler.com
+    source: https://github.com/prowler-cloud/prowler
+    license: Apache-2.0
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [prowler]
+    install: {method: pipx, spec: "prowler"}
+    notes: Not in Debian 13. Uses read-only cloud credentials supplied by the user.
+    docs: https://docs.prowler.com
+
+  - id: scoutsuite
+    name: ScoutSuite
+    description: Multi-cloud security auditing with an HTML report.
+    homepage: https://github.com/nccgroup/ScoutSuite
+    source: https://github.com/nccgroup/ScoutSuite
+    license: GPL-2.0-only
+    tier: optional
+    maintenance: slow
+    risk: passive
+    launcher: cli
+    binaries: [scout]
+    install: {method: pipx, spec: "scoutsuite"}
+    notes: Not in Debian 13.
+    docs: https://github.com/nccgroup/ScoutSuite/wiki
+
+  - id: pacu
+    name: Pacu
+    description: AWS exploitation framework for authorised cloud assessments.
+    homepage: https://github.com/RhinoSecurityLabs/pacu
+    source: https://github.com/RhinoSecurityLabs/pacu
+    license: BSD-3-Clause
+    tier: advanced
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    binaries: [pacu]
+    install: {method: pipx, spec: "pacu"}
+    notes: Not in Debian 13.
+    docs: https://github.com/RhinoSecurityLabs/pacu/wiki
+
+  - id: docker
+    name: Docker Engine
+    description: Container runtime (Debian docker.io) plus the CLI (docker-cli, a separate package in Debian 13) and Compose v2.
+    homepage: https://www.docker.com
+    source: https://github.com/moby/moby
+    license: Apache-2.0
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [dockerd]
+    install: {method: apt, package: docker.io}
+    dependencies: [docker-cli, docker-compose]
+    notes: The service is installed but disabled on the live ISO. Membership of the 'docker' group is root-equivalent, so it is not granted by default; rootless Podman is the default runtime for labs.
+    docs: https://docs.docker.com/engine/
+
+  - id: podman
+    name: Podman
+    description: Daemonless, rootless-capable container engine.
+    homepage: https://podman.io
+    source: https://github.com/containers/podman
+    license: Apache-2.0
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [podman]
+    install: {method: apt, package: podman}
+    docs: https://docs.podman.io
+
+  - id: kubectl
+    name: kubectl
+    description: Kubernetes command-line client.
+    homepage: https://kubernetes.io
+    source: https://github.com/kubernetes/kubernetes
+    license: Apache-2.0
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [kubectl]
+    install: {method: apt, package: kubectl}
+    docs: https://kubernetes.io/docs/reference/kubectl/
+
+  - id: kube-bench
+    name: kube-bench
+    description: CIS Kubernetes Benchmark checks.
+    homepage: https://github.com/aquasecurity/kube-bench
+    source: https://github.com/aquasecurity/kube-bench
+    license: Apache-2.0
+    tier: container
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: []
+    install: {method: container, image: "docker.io/aquasec/kube-bench:latest"}
+    notes: Not in Debian 13. Normally run as a Job inside the audited cluster.
+    docs: https://github.com/aquasecurity/kube-bench/blob/main/docs/running.md

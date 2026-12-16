@@ -1,0 +1,7 @@
+# Graphical installer and the bootloader packages it installs onto the target disk.
+calamares
+calamares-settings-debian
+grub-efi-amd64-signed
+grub-efi-amd64-bin
+grub-pc-bin
+shim-signed

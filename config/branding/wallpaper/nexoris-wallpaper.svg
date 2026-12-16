@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NEXORIS OS default wallpaper "Lattice". Original artwork. Licence: CC-BY-SA-4.0. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" width="3840" height="2160">
+  <defs>
+    <radialGradient id="glowA" cx="0.78" cy="0.30" r="0.55">
+      <stop offset="0" stop-color="#2F7BFF" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#07090D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.18" cy="0.85" r="0.5">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#07090D" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="hex" width="120" height="208" patternUnits="userSpaceOnUse">
+      <path d="M60 0 L120 34.6 L120 104 L60 138.6 L0 104 L0 34.6 Z M60 138.6 L60 208" fill="none" stroke="#1A2230" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00D4FF"/><stop offset="0.55" stop-color="#2F7BFF"/><stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#07090D" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#07090D" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#07090D" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+  <rect width="3840" height="2160" fill="#07090D"/>
+  <rect width="3840" height="2160" fill="url(#hex)"/>
+  <rect width="3840" height="2160" fill="url(#fade)"/>
+  <rect width="3840" height="2160" fill="url(#glowA)"/>
+  <rect width="3840" height="2160" fill="url(#glowB)"/>
+  <g stroke="url(#edge)" stroke-width="3" fill="none" opacity="0.55">
+    <path d="M2160 1080 L2560 850 L2960 1080 L3360 850"/>
+    <path d="M2560 850 L2560 420"/>
+    <path d="M2960 1080 L2960 1520 L3360 1750"/>
+  </g>
+  <g fill="#00D4FF">
+    <circle cx="2160" cy="1080" r="9"/><circle cx="2560" cy="850" r="12"/><circle cx="2960" cy="1080" r="9"/>
+    <circle cx="3360" cy="850" r="7"/><circle cx="2560" cy="420" r="7"/><circle cx="2960" cy="1520" r="9"/><circle cx="3360" cy="1750" r="6"/>
+  </g>
+  <g transform="translate(2730,960) scale(1.15)" opacity="0.92">
+    <path d="M128 12 L228 70 L228 186 L128 244 L28 186 L28 70 Z" fill="#0C1016" stroke="url(#edge)" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M84 178 L84 78 L100 78 L156 152 L156 78 L172 78 L172 178 L156 178 L100 104 L100 178 Z" fill="url(#edge)"/>
+  </g>
+</svg>

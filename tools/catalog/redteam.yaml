@@ -1,0 +1,178 @@
+# NEXORIS OS tool catalog — Red Team & Adversary Simulation
+# Debian package names verified against the Debian 13.8 (trixie) main index dated 2026-11-21.
+# Everything here is tier advanced/service: nothing in this file is preinstalled on any ISO profile.
+category:
+  id: redteam
+  name: Red Team & Adversary Simulation
+  description: Exploitation frameworks, C2 for authorised exercises, and ATT&CK-based emulation.
+tools:
+  - id: metasploit
+    name: Metasploit Framework
+    description: Exploitation and post-exploitation framework.
+    homepage: https://www.metasploit.com
+    source: https://github.com/rapid7/metasploit-framework
+    license: BSD-3-Clause
+    tier: advanced
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    binaries: [msfconsole]
+    install: {method: container, image: "docker.io/metasploitframework/metasploit-framework:latest"}
+    notes: Not in Debian 13. Rapid7's omnibus APT repository is the alternative for a native install (third-party repo, opt-in).
+    docs: https://docs.metasploit.com/
+
+  - id: impacket
+    name: Impacket
+    description: Python classes and example tools for SMB, MSRPC, Kerberos and LDAP.
+    homepage: https://github.com/fortra/impacket
+    source: https://github.com/fortra/impacket
+    license: LicenseRef-Impacket-Apache-1.1-modified
+    tier: optional
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    also_in: [active-directory]
+    binaries: []
+    python_modules: [impacket]
+    install: {method: apt, package: python3-impacket}
+    notes: Debian ships the library and examples under /usr/share/doc/python3-impacket/examples. For the impacket-* entry points use pipx install impacket.
+    docs: https://github.com/fortra/impacket#readme
+
+  - id: netexec
+    name: NetExec
+    description: Network service exploitation and enumeration for Windows/AD environments (successor of CrackMapExec).
+    homepage: https://www.netexec.wiki
+    source: https://github.com/Pennyw0rth/NetExec
+    license: BSD-2-Clause
+    tier: advanced
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    also_in: [active-directory]
+    binaries: [nxc, netexec]
+    install: {method: pipx, spec: "git+https://github.com/Pennyw0rth/NetExec"}
+    notes: Not in Debian 13.
+    docs: https://www.netexec.wiki
+
+  - id: bloodhound-ce
+    name: BloodHound Community Edition
+    description: Attack-path analysis for Active Directory and Entra ID.
+    homepage: https://bloodhound.specterops.io
+    source: https://github.com/SpecterOps/BloodHound
+    license: Apache-2.0
+    tier: service
+    maintenance: active
+    risk: passive
+    launcher: web
+    also_in: [active-directory]
+    binaries: []
+    install: {method: container, compose: "https://github.com/SpecterOps/BloodHound/raw/main/examples/docker-compose/docker-compose.yml", port: 8080}
+    notes: Runs PostgreSQL and Neo4j containers. Bound to 127.0.0.1. Collectors are SharpHound (Windows, downloaded from the BloodHound UI) or bloodhound-ce-python (Linux).
+    docs: https://bloodhound.specterops.io/get-started/quickstart/community-edition-quickstart
+
+  - id: bloodhound-ce-python
+    name: BloodHound.py (CE)
+    description: Python ingestor for BloodHound CE, usable from Linux.
+    homepage: https://github.com/dirkjanm/BloodHound.py
+    source: https://github.com/dirkjanm/BloodHound.py
+    license: MIT
+    tier: advanced
+    maintenance: active
+    risk: active
+    launcher: cli
+    also_in: [active-directory]
+    binaries: [bloodhound-ce-python]
+    install: {method: pipx, spec: "bloodhound-ce"}
+    docs: https://github.com/dirkjanm/BloodHound.py#readme
+
+  - id: caldera
+    name: MITRE Caldera
+    description: Automated adversary emulation platform built on ATT&CK.
+    homepage: https://caldera.mitre.org
+    source: https://github.com/mitre/caldera
+    license: Apache-2.0
+    tier: service
+    maintenance: active
+    risk: exploit
+    launcher: web
+    binaries: []
+    install: {method: container, build: "https://github.com/mitre/caldera.git", port: 8888}
+    notes: Clone recursively and build the image locally. Its agents execute code on targets, so lab networks only.
+    docs: https://caldera.readthedocs.io
+
+  - id: atomic-red-team
+    name: Atomic Red Team
+    description: Library of small ATT&CK-mapped tests for detection engineering.
+    homepage: https://atomicredteam.io
+    source: https://github.com/redcanaryco/atomic-red-team
+    license: MIT
+    tier: advanced
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    binaries: []
+    install: {method: git, repo: "https://github.com/redcanaryco/atomic-red-team.git", entry: "atomics/"}
+    notes: Invoke-AtomicRedTeam needs PowerShell 7, which is not in Debian 13 (Microsoft repository, opt-in). The Control Center reads the atomics YAML directly.
+    docs: https://github.com/redcanaryco/invoke-atomicredteam/wiki
+
+  - id: sliver
+    name: Sliver
+    description: Open-source adversary emulation / C2 framework.
+    homepage: https://sliver.sh
+    source: https://github.com/BishopFox/sliver
+    license: GPL-3.0-only
+    tier: advanced
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    binaries: [sliver-server, sliver-client]
+    install: {method: release, url: "https://github.com/BishopFox/sliver/releases", verify: "minisign/GPG signature published upstream"}
+    notes: Isolated lab only. The server must never listen on a host or bridged interface without an explicit RoE.
+    docs: https://sliver.sh/docs
+
+  - id: havoc
+    name: Havoc
+    description: Post-exploitation C2 framework. Optional, isolated lab VM only.
+    homepage: https://havocframework.com
+    source: https://github.com/HavocFramework/Havoc
+    license: GPL-3.0-only
+    tier: advanced
+    maintenance: slow
+    risk: exploit
+    launcher: gui
+    binaries: []
+    install: {method: git, repo: "https://github.com/HavocFramework/Havoc.git", entry: "make"}
+    notes: Built from source; development is irregular. Install inside a dedicated lab VM rather than the daily host.
+    docs: https://havocframework.com/docs
+
+  - id: kerbrute
+    name: Kerbrute
+    description: Kerberos pre-auth user enumeration and password spraying.
+    homepage: https://github.com/ropnop/kerbrute
+    source: https://github.com/ropnop/kerbrute
+    license: Apache-2.0
+    tier: advanced
+    maintenance: stale
+    risk: intrusive
+    launcher: cli
+    also_in: [active-directory]
+    binaries: [kerbrute]
+    install: {method: go, module: "github.com/ropnop/kerbrute@latest"}
+    notes: No upstream release since 2020. NetExec covers most of the same functions with maintained code.
+    docs: https://github.com/ropnop/kerbrute#readme
+
+  - id: certipy
+    name: Certipy
+    description: Active Directory Certificate Services enumeration and abuse.
+    homepage: https://github.com/ly4k/Certipy
+    source: https://github.com/ly4k/Certipy
+    license: MIT
+    tier: advanced
+    maintenance: active
+    risk: exploit
+    launcher: cli
+    also_in: [active-directory]
+    binaries: [certipy]
+    install: {method: pipx, spec: "certipy-ad"}
+    notes: The Debian package python3-certipy is an unrelated project. Install the PyPI package certipy-ad.
+    docs: https://github.com/ly4k/Certipy/wiki

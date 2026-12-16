@@ -1,0 +1,5 @@
+# NEXORIS packages (built by scripts/packaging/build_debs.py, copied to config/packages.chroot/).
+nexoris-control-center
+nexoris-branding
+nexoris-hardening
+nexoris-terminal

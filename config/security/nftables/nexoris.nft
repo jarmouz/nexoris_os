@@ -1,0 +1,68 @@
+#!/usr/sbin/nft -f
+# NEXORIS OS host firewall (loaded by nftables.service through a drop-in).
+#
+# Policy: default-deny inbound, allow outbound. Forwarding is denied except
+# outbound from ordinary container bridges; the isolated lab bridge (nxlab0)
+# may only talk to itself, never to the host's physical networks (see containers/lab).
+#
+# Local changes belong in /etc/nexoris/nftables.d/*.nft, included at the end.
+
+# Replace only our own table: Docker, Podman and libvirt keep their tables intact.
+table inet nexoris
+delete table inet nexoris
+
+define LAB_IFACES = { "nxlab0" }
+define CONTAINER_IFACES = { "docker0", "podman0", "virbr0" }
+
+table inet nexoris {
+    set allowed_tcp_in {
+        type inet_service
+        flags interval
+        comment "Ports explicitly opened by the administrator (empty by default)"
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        ct state invalid drop comment "drop invalid packets"
+        ct state { established, related } accept
+        iifname "lo" accept
+        ip saddr 127.0.0.0/8 iifname != "lo" drop comment "anti-spoofing"
+        ip6 saddr ::1 iifname != "lo" drop
+
+        # ICMP needed for a working network (PMTUD, NDP); echo is rate limited.
+        ip protocol icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+        ip protocol icmp icmp type echo-request limit rate 5/second accept
+        ip6 nexthdr icmpv6 icmpv6 type { destination-unreachable, packet-too-big, time-exceeded,
+            parameter-problem, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+        ip6 nexthdr icmpv6 icmpv6 type echo-request limit rate 5/second accept
+
+        # DHCPv6 client replies.
+        ip6 daddr fe80::/64 udp sport 547 udp dport 546 accept
+
+        tcp dport @allowed_tcp_in ct state new accept
+
+        limit rate 10/minute log prefix "nexoris-fw drop: " level info
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        ct state invalid drop
+        ct state { established, related } accept
+        # Lab containers may talk to each other on the lab bridge only, never leave it.
+        iifname $LAB_IFACES oifname $LAB_IFACES accept
+        iifname $LAB_IFACES drop
+        oifname $LAB_IFACES drop
+        # Ordinary (non-lab) container networks get outbound access.
+        iifname $CONTAINER_IFACES accept
+        iifname "br-*" accept
+        limit rate 10/minute log prefix "nexoris-fw fwd-drop: " level info
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}
+
+include "/etc/nexoris/nftables.d/*.nft"
