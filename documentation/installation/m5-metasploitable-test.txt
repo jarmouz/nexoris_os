@@ -1,0 +1,24 @@
+NEXORIS OS M5 — Metasploitable 2 VM, QEMU restricted user networking
+Recorded: 2026-12-17T19:23:21+00:00
+Archive sha256: 2ae8788e95273eee87bd379a250d86ec52f286fa7fe84773a3a8f6524085a1ff (865,084,584 bytes)
+netdev: user,restrict=on with hostfwd bound to 127.0.0.1 only; no bridged/host-only NIC.
+
+Forwarded services answering on 127.0.0.1 (guest booted under TCG emulation):
+  127.0.0.1:2222  ssh->22    b'SSH-2.0-OpenSSH_4.7p1 Debian-8ubuntu1\n'
+  127.0.0.1:3306  mysql      b'>\x00\x00\x00\n5.0.51a-3ubuntu5\x00\x08\x00\x00\x00wl9vf{[6\x00,\xaa\x08\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+  127.0.0.1:21    ftp        b'220 (vsFTPd 2.3.4)\r\n'
+  127.0.0.1:23    telnet     b"\xff\xfd\x18\xff\xfd \xff\xfd#\xff\xfd'"
+  127.0.0.1:80    http       b'(connected)'
+
+Loopback-only binding (parsed from /proc/net/tcp; non-loopback forwards must be none):
+  port 21 -> 127.0.0.1
+  port 23 -> 127.0.0.1
+  port 25 -> 127.0.0.1
+  port 80 -> 127.0.0.1
+  port 139 -> 127.0.0.1
+  port 445 -> 127.0.0.1
+  port 2222 -> 127.0.0.1
+  port 3306 -> 127.0.0.1
+  port 5432 -> 127.0.0.1
+  port 8180 -> 127.0.0.1
+  non-loopback forwards: none
