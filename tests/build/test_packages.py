@@ -324,3 +324,53 @@ def test_installer_live_session_never_locks(debs, tmp_path):
     # The autostart helper no longer tries to change these settings itself.
     helper = (root / "usr/bin/nexoris-installer-desktop-icon").read_text()
     assert "kwriteconfig6" not in helper
+
+
+SDDM_THEME = "usr/share/sddm/themes/nexoris"
+
+
+@pytest.fixture(scope="module")
+def branding_root(debs, tmp_path_factory):
+    root = tmp_path_factory.mktemp("branding")
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-branding"]), str(root)], check=True)
+    return root
+
+
+def test_sddm_uses_nexoris_theme_without_onscreen_keyboard(branding_root, debs):
+    import configparser
+    conf = configparser.ConfigParser(interpolation=None)
+    conf.read(branding_root / "etc/sddm.conf.d/10-nexoris.conf")
+    assert conf["Theme"]["Current"] == "nexoris"
+    assert conf["General"]["InputMethod"] == ""          # qtvirtualkeyboard covered the login form
+    assert conf["Users"]["RememberLastUser"] == "false"
+    meta = (branding_root / SDDM_THEME / "metadata.desktop").read_text()
+    assert "QtVersion=6" in meta and "MainScript=Main.qml" in meta
+    theme_conf = configparser.ConfigParser(interpolation=None)
+    theme_conf.read(branding_root / SDDM_THEME / "theme.conf")
+    background = theme_conf["General"]["background"]
+    assert (branding_root / background.lstrip("/")).is_file(), background
+    assert (branding_root / SDDM_THEME / "nexoris-mark.svg").is_file()
+    depends = field(debs["nexoris-branding"], "Depends")
+    for module in ("qml6-module-qtquick", "qml6-module-qtquick-controls", "qml6-module-qtquick-layouts"):
+        assert module in depends
+    assert not (branding_root / "usr/share/sddm/themes/breeze").exists()
+
+
+def test_sddm_theme_renders_and_reports_failed_login(branding_root, tmp_path):
+    pytest.importorskip("PySide6.QtQuick")
+    out = tmp_path / "login.png"
+    background = branding_root / "usr/share/wallpapers/Nexoris/contents/images/1920x1080.png"
+    proc = subprocess.run(
+        [sys.executable, str(REPO / "scripts/validation/render_sddm_theme.py"), str(branding_root / SDDM_THEME),
+         str(out), "--fail-login", "--background", str(background)],
+        capture_output=True, text=True, timeout=120, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert proc.returncode == 0, proc.stderr
+    assert "TypeError" not in proc.stderr and "ReferenceError" not in proc.stderr, proc.stderr
+    assert "attempts=[('analyst', 'wrong', 0)]" in proc.stdout
+    assert "Login failed" in proc.stdout
+    from PIL import Image
+    img = Image.open(out).convert("RGB")
+    assert img.size == (1280, 800)
+    # The sign-in button's cyan-to-blue gradient is drawn inside the centred card.
+    button = [img.getpixel((x, y)) for x in range(470, 810, 20) for y in range(500, 580, 4)]
+    assert any(b > 200 and g > 150 and r < 80 for r, g, b in button)

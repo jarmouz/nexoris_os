@@ -213,7 +213,10 @@ def build_branding(work: Path) -> Package:
     p.add(BRAND / "konsole/Nexoris.profile", "/usr/share/konsole/Nexoris.profile")
     p.add(BRAND / "konsole/konsolerc", "/etc/xdg/konsolerc", conffile=True)
     p.add(BRAND / "sddm/nexoris.conf", "/etc/sddm.conf.d/10-nexoris.conf", conffile=True)
-    p.add(BRAND / "sddm/theme.conf.user", "/usr/share/sddm/themes/breeze/theme.conf.user")
+    # Login screen: the NEXORIS SDDM theme (original QML, Qt 6).
+    for f in sorted((BRAND / "sddm/theme").iterdir()):
+        p.add(f, f"/usr/share/sddm/themes/nexoris/{f.name}")
+    p.add(BRAND / "logo/nexoris-mark.svg", "/usr/share/sddm/themes/nexoris/nexoris-mark.svg")
     p.add(BRAND / "grub/nexoris.cfg", "/etc/default/grub.d/50-nexoris.cfg", conffile=True)
     p.add(REPO / "config/system/os/os-release", "/usr/lib/os-release")
     # /usr/lib/os-release belongs to base-files: divert Debian's copy before unpacking ours.
@@ -250,11 +253,13 @@ fi
     p.write("/DEBIAN/triggers", "activate-noawait update-initramfs\n")
     # plymouth is a dependency so it is configured (its plymouthd.conf conffile
     # installed) before our postinst selects the theme.
-    p.control(["base-files", "dpkg (>= 1.19)", "plymouth", "plymouth-themes"],
+    p.control(["base-files", "dpkg (>= 1.19)", "plymouth", "plymouth-themes",
+               # QML modules the SDDM theme imports.
+               "qml6-module-qtquick", "qml6-module-qtquick-controls", "qml6-module-qtquick-layouts"],
               "NEXORIS OS visual identity\n"
               " Logo, wallpaper, KDE colour scheme, Konsole profile, SDDM and GRUB artwork,\n"
               " and the os-release identity (ID=nexoris, ID_LIKE=debian).",
-              extra="Recommends: fonts-inter, fonts-jetbrains-mono, sddm-theme-breeze, plasma-workspace, plymouth-label\n")
+              extra="Recommends: fonts-inter, fonts-jetbrains-mono, plasma-workspace, plymouth-label\n")
     return p
 
 
