@@ -28,19 +28,43 @@ dashboard never shows placeholder numbers.
 
 ![Tool Manager](screenshots/tools.png)
 
-* **Browse** by category, **★ Favorites** or **Installed**, filter by tier, and search across names
-  and descriptions (all words must match).
+* **Browse** by category, **★ Favorites**, **Installed** or **Updates available**, filter by tier,
+  and search across names and descriptions (all words must match).
 * Click ☆ in the first column to toggle a favorite.
-* The detail panel shows provenance (homepage and source), licence, maintenance status, the Debian
-  packages involved and the **exact command** that will run.
+* The detail panel shows the licence (linked to its SPDX text), maintenance status, the installed and
+  latest versions, **dependencies** (the Debian `Depends` line, or the toolchain a per-user install
+  needs), **provenance** (where the tool comes from and what was verified) and the **exact command**
+  that will run.
 * **Install / Update / Remove**:
   * Debian packages run through `pkexec` and the NEXORIS helper. You authenticate as an administrator,
     and the helper only accepts packages listed in the system catalog.
   * pipx, go, cargo and git tools install into your home directory, without root.
   * Container tools are pulled into your rootless Podman image store.
-  * Signed upstream releases and vendor software show instructions (automation in Phase 5).
+  * **Upstream releases** (Trivy, Grype, Sliver) install through `nexoris-release`, without root:
+    it downloads the latest GitHub release over HTTPS from GitHub hosts only, verifies it — against
+    the release's SHA-256 checksum file (Trivy, Grype), or a minisign signature checked with the
+    public key pinned in the catalog (Sliver) — and refuses anything that does not verify. Binaries go
+    to `~/.local/share/nexoris/releases/<tool>/<version>/`, are linked into `~/.local/bin`, and
+    `manifest.json` records the release, file hashes and verification. A checksum file proves the
+    download matches the release, not who published it; the detail panel says which applies.
+    You can also run it in a terminal: `nexoris-release install|update|remove|status|latest trivy`.
+  * Releases without a recipe (Autopsy, Velociraptor) and vendor software show instructions.
+* **Check for updates** compares installed tools with their source: the APT cache for Debian
+  packages (refresh it first), PyPI, the Go module proxy (for the module the binary was built from),
+  crates.io, GitHub releases and the upstream git HEAD. Tools with a newer version are marked ↑ and
+  listed under **Updates available**; **Update** installs it. Container images and vendor software
+  are not tracked.
 * Tools classed **intrusive** or **exploit** ask you to confirm authorised use before installing.
   The confirmation is recorded in the activity log.
+
+## NEXORIS Welcome
+
+At login, **NEXORIS Welcome** (`nexoris-welcome`) shows the responsible-use terms, a live check of
+this system — firewall, AppArmor, Secure Boot and pending updates, all read from the system — and
+shortcuts: *Install NEXORIS OS* (live session), the Control Center, account settings (to change a
+published VM password) and the Learning Center. Untick **Show this window at login** to stop it
+opening; start it again from the application menu. It replaces KDE's Welcome Center, which NEXORIS
+turns off.
 
 ## Workspaces (Pentest, Red Team, DFIR, OSINT)
 

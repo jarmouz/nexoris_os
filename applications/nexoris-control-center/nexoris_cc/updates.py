@@ -118,6 +118,8 @@ def check(tool: Tool, status: ToolStatus) -> UpdateInfo:
 
         if method == "pipx":
             if inst["spec"].startswith("git+"):
+                if "@" in inst["spec"][4:]:
+                    return UpdateInfo(installed, source=f"pinned to {inst['spec'].rsplit('@', 1)[1]} in the catalog")
                 return UpdateInfo(installed, source="installed from git; Update pulls the latest commit")
             name = _pipx_name(inst["spec"])
             latest = _get_json(f"https://pypi.org/pypi/{urllib.parse.quote(name)}/json")["info"]["version"]
@@ -139,6 +141,9 @@ def check(tool: Tool, status: ToolStatus) -> UpdateInfo:
 
         if method == "cargo":
             crate = inst["crate"]
+            if "version" in inst:
+                return UpdateInfo(installed, source=f"pinned to {inst['version']}: newer releases need a newer Rust "
+                                                    "than Debian 13's")
             version = cargo_installed().get(crate, installed)
             latest = _get_json(f"https://crates.io/api/v1/crates/{urllib.parse.quote(crate)}")["crate"]["max_stable_version"]
             return UpdateInfo(version, latest, _norm(latest) != _norm(version), "crates.io")

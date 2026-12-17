@@ -90,8 +90,17 @@ def phase_install(run: Run, iso: Path) -> None:
         wait_for(vm, "pgrep -x plasmashell >/dev/null && test -e $HOME/Desktop/org.nexoris.Installer.desktop", 900)
         time.sleep(60)                                     # let the desktop settle
         run.shot(vm, "01-live-desktop")
-        vm.click(*DESKTOP_ICON, double=True)
-        wait_for(vm, "pgrep -x calamares >/dev/null", 300, 10)
+        # Under TCG Plasma can draw the desktop icon minutes after the file exists:
+        # double-click, and try again if the installer did not start.
+        for attempt in range(1, 6):
+            vm.click(*DESKTOP_ICON, double=True)
+            try:
+                wait_for(vm, "pgrep -x calamares >/dev/null", 150, 10)
+                break
+            except TimeoutError:
+                run.shot(vm, f"01-retry-{attempt}")
+                if attempt == 5:
+                    raise
         time.sleep(PAGE_WAIT + 30)
         run.shot(vm, "02-welcome")
         status, cmd = vm.sh("pgrep -a -x calamares")

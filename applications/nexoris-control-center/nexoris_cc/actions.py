@@ -58,7 +58,7 @@ def build_command(tool: Tool, operation: str) -> Command:
     if method == "pipx":
         _require("pipx", "pipx")
         spec = inst["spec"]
-        name = spec.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") if spec.startswith("git+") else spec
+        name = spec.split("@")[0].rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") if spec.startswith("git+") else spec
         argv = {
             "install": ("pipx", "install", spec),
             "update": ("pipx", "upgrade", name),
@@ -79,8 +79,9 @@ def build_command(tool: Tool, operation: str) -> Command:
         _require("cargo", "cargo")
         if operation == "remove":
             return Command(("cargo", "uninstall", inst["crate"]), False, f"cargo uninstall {inst['crate']}")
-        return Command(("cargo", "install", "--locked", inst["crate"]), False,
-                       f"cargo install {inst['crate']} into ~/.cargo/bin")
+        pin = ("--version", inst["version"]) if "version" in inst else ()
+        return Command(("cargo", "install", "--locked", inst["crate"], *pin), False,
+                       f"cargo install {inst['crate']}{' ' + inst['version'] if pin else ''} into ~/.cargo/bin")
 
     if method == "git":
         _require("git", "git")

@@ -120,7 +120,7 @@ Asset discovery, DNS intelligence and public-source information gathering.
 | [Recon-ng](https://github.com/lanmaster53/recon-ng) | optional | passive | Debian 13 package | `recon-ng` | O P | `GPL-3.0-only` | slow |  |
 | [SpiderFoot](https://github.com/smicallef/spiderfoot) | container | passive | OCI container | not packaged | — | `MIT` | stale | Last upstream release is v4.0 (2022). Run in the lab container network, bound to 127.0.0.1 only. |
 | [Subfinder](https://projectdiscovery.io) | optional | passive | go install (per-user) | not packaged | — | `MIT` | active | Not packaged in Debian 13. |
-| [theHarvester](https://github.com/laramies/theHarvester) | optional | passive | pipx (per-user venv) | not packaged | — | `GPL-2.0-only` | active | Not packaged in Debian 13. |
+| [theHarvester](https://github.com/laramies/theHarvester) | optional | passive | pipx (per-user venv) | not packaged | — | `GPL-2.0-only` | active | Not packaged in Debian 13. Pinned to the 4.11.1 release tag; the development branch requires Python 3.14 (Debian 13 has 3.13; verified by the catalog install test). |
 | [WhatWeb](https://morningstarsecurity.com/research/whatweb) | core | active | Debian 13 package | `whatweb` | O P | `GPL-2.0-only` | slow |  |
 
 ## Red Team & Adversary Simulation
@@ -164,7 +164,7 @@ Intercepting proxies, scanners, content discovery and TLS assessment.
 |---|---|---|---|---|---|---|---|---|
 | [Burp Suite Community Edition](https://portswigger.net/burp/communitydownload) | advanced | active | vendor download | not packaged | — | `LicenseRef-PortSwigger-EULA` | active | Proprietary, not redistributable in the ISO. The user downloads the vendor installer and accepts its EULA. |
 | [dirsearch](https://github.com/maurosoria/dirsearch) | optional | active | Debian 13 package | `dirsearch` | O P | `GPL-2.0-only` | active |  |
-| [feroxbuster](https://epi052.github.io/feroxbuster-docs/) | optional | active | cargo install (per-user) | not packaged | — | `MIT` | active | Not packaged in Debian 13. Debian's rustc 1.85 may be older than upstream's MSRV; use rustup if the build fails. |
+| [feroxbuster](https://epi052.github.io/feroxbuster-docs/) | optional | active | cargo install (per-user) | not packaged | — | `MIT` | active | Not packaged in Debian 13. Pinned to 2.11.0, the newest release that builds with Debian 13's Rust 1.85 (2.12 and later need newer Rust; verified by the catalog install test). |
 | [ffuf](https://github.com/ffuf/ffuf) | core | active | Debian 13 package | `ffuf` | O P | `MIT` | active |  |
 | [Gobuster](https://github.com/OJ/gobuster) | core | active | Debian 13 package | `gobuster` | O P | `Apache-2.0` | active |  |
 | [Nikto](https://cirt.net/Nikto2) | optional | intrusive | git checkout (per-user) | not packaged | — | `GPL-2.0-only` | active | Not in Debian 13 main. Runs from a git checkout with system Perl (libnet-ssleay-perl). |

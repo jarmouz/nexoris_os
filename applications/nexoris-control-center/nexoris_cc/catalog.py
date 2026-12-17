@@ -35,6 +35,8 @@ _install_schema = {
         "spec": {"type": "string", "minLength": 1},
         "module": {"type": "string", "pattern": r"^[A-Za-z0-9._~/\-]+(/\.\.\.)?@[A-Za-z0-9._\-]+$"},
         "crate": {"type": "string", "pattern": r"^[A-Za-z0-9_\-]+$"},
+        # Exact version pin (cargo), when the latest release does not build on Debian 13.
+        "version": {"type": "string", "pattern": r"^[0-9]+\.[0-9]+\.[0-9]+$"},
         "repo": {"type": "string", "pattern": r"^https://[^\s]+\.git$"},
         "entry": {"type": "string"},
         "depth": {"type": "integer", "minimum": 1},

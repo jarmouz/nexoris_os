@@ -14,8 +14,8 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | K7 | ~~Boot menu entries keep live-build's generic labels~~ | — | **resolved in Milestone 2**: "NEXORIS OS Live" entries (binary hook, validator check) |
 | K8 | No installer entry in the boot menu: installation is started from the live desktop (Calamares) | users must boot the live system to install | by design (debian-installer is disabled); documented in INSTALLATION.md |
 | K9 | **AppArmor profiles are not loaded in the live session.** Debian's `apparmor.service` skips itself on the live overlay (`ConditionPathExists=!/run/live/overlay/work`); nftables and auditd do start | live session runs without AppArmor confinement; installed systems load profiles (verified by booting an installed system, Milestone 2) | open — Phase 8: evaluate loading profiles on overlayfs; never weaken this silently |
-| K10 | First login on an installed system opens KDE's Welcome Center (Konqi, KDE links) rather than a NEXORIS welcome | cosmetic; it names the OS correctly | Phase 3: NEXORIS first-run welcome in the Control Center |
-| K11 | SDDM uses the Breeze layout over the NEXORIS wallpaper (no NEXORIS login theme yet) | cosmetic | Phase 3 |
+| K10 | ~~First login opens KDE's Welcome Center~~ | — | **resolved in Milestone 3**: NEXORIS Welcome; KDE's kded module disabled (VM_RESULT_K10) |
+| K11 | ~~SDDM uses the Breeze layout~~ | — | **resolved in Milestone 3**: NEXORIS SDDM theme; on-screen keyboard turned off (VM_RESULT_K11) |
 | K12 | Installed APT sources (written by Debian's Calamares helper) enable `deb-src` lines and `trixie-backports` | larger index downloads; backports are not pinned higher, so nothing is pulled in by default | evaluate a NEXORIS `sources-final` step |
 | K13 | VM images use the published account `nexoris`/`nexoris`; SDDM cannot handle an expired password, so a password change is not forced | anyone who knows the default can log in until it is changed | documented in the OVA annotation, the VirtualBox script and INSTALLATION.md; first-run prompt planned (Phase 9) |
 | K14 | Installer floor is 25 GiB, below the documented 40 GB minimum (needed so Calamares adds swap on 40 GB disks) | small disks install but leave little room for tools and evidence | by design; documented |
@@ -27,7 +27,7 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 |---|---|---|
 | C1 | Firewall card shows service state only; reading the ruleset needs the helper (`firewall-status`) and is not wired to the UI | Phase 8 |
 | C2 | "Updates" counts upgrades known to the *cached* APT index; it does not refresh the index (that needs root) | by design; refresh button via helper in Phase 4 |
-| C3 | `release` and `vendor` tools are manual (instructions shown) | Phase 5: signature-verified release installer |
+| C3 | ~~`release` tools are manual~~ Trivy, Grype and Sliver install through the verified release installer (Milestone 3). Autopsy and Velociraptor still show instructions (no verifiable recipe: Velociraptor's signing key is not published where the project can pin it; Autopsy needs a Java/Sleuth Kit setup). Trivy and Grype are verified by checksum file only: their cosign signatures are not checked (cosign is not in Debian 13) | partly resolved |
 | C4 | Multi-container services (Greenbone, BloodHound CE, Caldera, Timesketch) cannot be deployed from the UI | Phase 7 Lab/Service manager |
 | C5 | Workspaces implement projects and scope; scans, findings UI, evidence UI and reports are not implemented yet (the database schema is) | Phase 6 |
 | C6 | Install/remove of pipx/go/cargo/git tools runs as the user without a sandbox beyond the per-user venv/dir | Phase 8: AppArmor/bubblewrap confinement |

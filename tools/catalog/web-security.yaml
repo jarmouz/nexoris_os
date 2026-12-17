@@ -105,8 +105,8 @@ tools:
     risk: active
     launcher: cli
     binaries: [feroxbuster]
-    install: {method: cargo, crate: feroxbuster}
-    notes: Not packaged in Debian 13. Debian's rustc 1.85 may be older than upstream's MSRV; use rustup if the build fails.
+    install: {method: cargo, crate: feroxbuster, version: "2.11.0"}
+    notes: Not packaged in Debian 13. Pinned to 2.11.0, the newest release that builds with Debian 13's Rust 1.85 (2.12 and later need newer Rust; verified by the catalog install test).
     docs: https://epi052.github.io/feroxbuster-docs/
 
   - id: dirsearch

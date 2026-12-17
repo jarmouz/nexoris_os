@@ -43,8 +43,24 @@ def test_binary_detection_in_user_bin_dirs(catalog, monkeypatch, tmp_path):
     exe = tmp_path / "nuclei"
     exe.write_text("#!/bin/sh\n")
     exe.chmod(0o755)
+    # A file with the right name is not enough: its Go build information must name the catalog package.
+    monkeypatch.setattr(toolstatus, "_go_build_info", lambda b: ("", ""))
+    assert not toolstatus.detect(tool).installed
+    monkeypatch.setattr(toolstatus, "_go_build_info",
+                        lambda b: ("github.com/projectdiscovery/nuclei/v3/cmd/nuclei", "v3.11.1"))
     st = toolstatus.detect(tool)
-    assert st.installed and str(exe) in st.detail
+    assert st.installed and str(exe) in st.detail and st.version == "v3.11.1"
+
+
+def test_go_tool_name_collision_is_not_detected(catalog, monkeypatch, tmp_path):
+    """Debian's python3-httpx ships /usr/bin/httpx; it is not ProjectDiscovery's httpx."""
+    other = tmp_path / "usr-bin-httpx"
+    other.write_text("#!/usr/bin/python3\n")
+    other.chmod(0o755)
+    monkeypatch.setattr(toolstatus.paths, "user_bin_dirs", lambda: [tmp_path / "empty"])
+    monkeypatch.setattr(toolstatus.shutil, "which", lambda b: str(other) if b == "httpx" else None)
+    monkeypatch.setattr(toolstatus, "_go_build_info", lambda b: ("", ""))
+    assert not toolstatus.detect(catalog.get("pd-httpx")).installed
 
 
 def test_detect_all_covers_catalog(catalog):

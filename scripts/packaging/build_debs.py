@@ -110,6 +110,9 @@ class Package:
 
 
 # ---------------------------------------------------------------------------
+KDED_WELCOME = "/usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/kded/kded_plasma-welcome.so"
+
+
 def build_control_center(work: Path) -> Package:
     p = Package("nexoris-control-center", work)
     p.add_tree(APP / "nexoris_cc", "/usr/lib/python3/dist-packages/nexoris_cc", "*.py")
@@ -127,8 +130,6 @@ def build_control_center(work: Path) -> Package:
     p.add(APP / "data/org.nexoris.Welcome.desktop", "/usr/share/applications/org.nexoris.Welcome.desktop")
     p.add(APP / "data/nexoris-welcome-autostart.desktop", "/etc/xdg/autostart/org.nexoris.Welcome.desktop",
           conffile=True)
-    # NEXORIS Welcome replaces KDE's Welcome Center, which a kded module starts at first login.
-    p.add(APP / "data/kded6rc", "/etc/xdg/kded6rc", conffile=True)
     for icon in sorted((BRAND / "icons/apps").glob("*.svg")):
         p.add(icon, f"/usr/share/icons/hicolor/scalable/apps/{icon.name}")
     for icon in sorted((BRAND / "icons/nav").glob("*.svg")):
@@ -138,6 +139,20 @@ def build_control_center(work: Path) -> Package:
     p.script("postinst", """
 if [ "$1" = configure ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q /usr/share/icons/hicolor || true
+fi
+""")
+    # NEXORIS Welcome replaces KDE's Welcome Center (plasma-welcome, a dependency of
+    # plasma-desktop), which its kded plugin opens at first login and after Plasma
+    # updates. Diverting the plugin file keeps kded from loading it; the Welcome
+    # Center application itself stays available in the menu.
+    p.script("preinst", f"""
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    dpkg-divert --package nexoris-control-center --add --rename --divert {KDED_WELCOME}.nexoris-disabled {KDED_WELCOME}
+fi
+""")
+    p.script("postrm", f"""
+if [ "$1" = remove ] || [ "$1" = abort-install ] || [ "$1" = disappear ]; then
+    dpkg-divert --package nexoris-control-center --remove --rename --divert {KDED_WELCOME}.nexoris-disabled {KDED_WELCOME}
 fi
 """)
     p.control(

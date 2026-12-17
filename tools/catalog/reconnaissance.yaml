@@ -75,8 +75,8 @@ tools:
     risk: passive
     launcher: cli
     binaries: [theHarvester]
-    install: {method: pipx, spec: "git+https://github.com/laramies/theHarvester"}
-    notes: Not packaged in Debian 13.
+    install: {method: pipx, spec: "git+https://github.com/laramies/theHarvester@4.11.1"}
+    notes: Not packaged in Debian 13. Pinned to the 4.11.1 release tag; the development branch requires Python 3.14 (Debian 13 has 3.13; verified by the catalog install test).
     docs: https://github.com/laramies/theHarvester/wiki
 
   - id: recon-ng

@@ -377,22 +377,24 @@ def test_sddm_theme_renders_and_reports_failed_login(branding_root, tmp_path):
 
 
 def test_welcome_replaces_kde_welcome_center(debs):
-    import configparser
     files = contents(debs["nexoris-control-center"])
     for path in ("/usr/bin/nexoris-welcome", "/usr/share/applications/org.nexoris.Welcome.desktop",
-                 "/etc/xdg/autostart/org.nexoris.Welcome.desktop", "/etc/xdg/kded6rc",
+                 "/etc/xdg/autostart/org.nexoris.Welcome.desktop",
                  "/usr/share/icons/hicolor/scalable/apps/nexoris-welcome.svg",
                  "/usr/share/icons/hicolor/scalable/apps/nexoris-installer.svg",
                  "/usr/share/nexoris/icons/nav/dashboard.svg"):
         assert path in files, path
     conffiles = subprocess.run(["dpkg-deb", "-I", str(debs["nexoris-control-center"]), "conffiles"],
                                capture_output=True, text=True).stdout
-    assert "/etc/xdg/kded6rc" in conffiles and "/etc/xdg/autostart/org.nexoris.Welcome.desktop" in conffiles
-    root = Path(subprocess.run(["mktemp", "-d"], capture_output=True, text=True).stdout.strip())
-    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-control-center"]), str(root)], check=True)
-    kded = configparser.ConfigParser()
-    kded.read(root / "etc/xdg/kded6rc")
-    assert kded["Module-plasma-welcome"]["autoload"] == "false"
-    auto = (root / "etc/xdg/autostart/org.nexoris.Welcome.desktop").read_text()
-    assert "Exec=nexoris-welcome --autostart" in auto
-    shutil.rmtree(root)
+    assert "/etc/xdg/autostart/org.nexoris.Welcome.desktop" in conffiles
+    # KDE's Welcome Center is started by a kded plugin: the package diverts it away (a kded
+    # configuration switch did not stop it in a live session).
+    plugin = "/usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/kded/kded_plasma-welcome.so"
+    tmp = Path(subprocess.run(["mktemp", "-d"], capture_output=True, text=True).stdout.strip())
+    subprocess.run(["dpkg-deb", "-e", str(debs["nexoris-control-center"]), str(tmp)], check=True)
+    preinst, postrm = (tmp / "preinst").read_text(), (tmp / "postrm").read_text()
+    assert f"--add --rename --divert {plugin}.nexoris-disabled {plugin}" in preinst
+    assert f"--remove --rename --divert {plugin}.nexoris-disabled {plugin}" in postrm
+    for script in (preinst, postrm):
+        assert subprocess.run(["sh", "-n", "-c", script]).returncode == 0
+    shutil.rmtree(tmp)

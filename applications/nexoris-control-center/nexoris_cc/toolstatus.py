@@ -119,8 +119,34 @@ def find_binary(name: str) -> Path | None:
 
 def _pipx_name(spec: str) -> str:
     if spec.startswith("git+"):
-        return spec.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git").lower()
+        return spec[4:].split("@")[0].rstrip("/").rsplit("/", 1)[-1].removesuffix(".git").lower()
     return spec.split("[")[0].split("=")[0].split("<")[0].split(">")[0].lower()
+
+
+def _go_build_info(binary: Path) -> tuple[str, str]:
+    """(package path, module version) recorded by the Go toolchain ('' if not a Go binary)."""
+    rc, out = _run(["go", "version", "-m", str(binary)])
+    path = version = ""
+    for line in out.splitlines() if rc == 0 else []:
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] == "path":
+            path = parts[1]
+        elif len(parts) >= 3 and parts[0] == "mod":
+            version = parts[2]
+    return path, version
+
+
+def _candidates(name: str) -> list[Path]:
+    """Every executable called ``name``: per-user bin dirs first, then PATH."""
+    found = []
+    for d in paths.user_bin_dirs():
+        c = d / name
+        if c.is_file() and c.stat().st_mode & 0o111:
+            found.append(c)
+    which = shutil.which(name)
+    if which and Path(which) not in found:
+        found.append(Path(which))
+    return found
 
 
 def detect_all(catalog: Catalog) -> dict[str, ToolStatus]:
@@ -175,7 +201,18 @@ def detect(tool: Tool, dpkg: dict[str, str] | None = None, pipx: dict[str, str] 
             verified = "minisign" if "minisign_key" in record.get("verification", {}) else "SHA-256"
             return ToolStatus(True, record.get("version", ""), f"release {record.get('tag', '')}, verified ({verified})")
 
-    # go, cargo, release, vendor: look for the binary.
+    if method == "go":
+        # Names collide (Debian's python3-httpx also ships /usr/bin/httpx): only a binary
+        # whose Go build information names the catalog's package counts.
+        expected = tool.install["module"].split("@")[0].removesuffix("/...")
+        for b in tool.binaries:
+            for location in _candidates(b):
+                path, version = _go_build_info(location)
+                if path == expected or path.startswith(expected + "/"):
+                    return ToolStatus(True, version, str(location))
+        return ToolStatus(False, detail="go install (per-user)")
+
+    # cargo, release, vendor: look for the binary.
     for b in tool.binaries:
         location = find_binary(b)
         if location:
