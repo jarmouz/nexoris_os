@@ -122,6 +122,16 @@ def build_control_center(work: Path) -> Package:
             "#!/usr/bin/python3\nimport sys\nfrom nexoris_cc.scope_cli import main\nsys.exit(main())\n", 0o755)
     p.write("/usr/bin/nexoris-release",
             "#!/usr/bin/python3\nimport sys\nfrom nexoris_cc.release import main\nsys.exit(main())\n", 0o755)
+    p.write("/usr/bin/nexoris-lab",
+            "#!/usr/bin/python3\nimport sys\nfrom nexoris_cc.lab_cli import main\nsys.exit(main())\n", 0o755)
+    # Metasploitable 2 VM launcher (standalone script; shipped under /usr/share and wrapped).
+    p.add(REPO / "scripts/lab/metasploitable.py", "/usr/share/nexoris/lab-vm/metasploitable.py", 0o755)
+    p.write("/usr/bin/nexoris-lab-vm",
+            "#!/usr/bin/python3\nimport runpy, sys\n"
+            "sys.argv[0] = 'nexoris-lab-vm'\n"
+            "runpy.run_path('/usr/share/nexoris/lab-vm/metasploitable.py', run_name='__main__')\n", 0o755)
+    # Isolated-lab definitions and container build contexts (root-owned, read at runtime).
+    p.add_tree(REPO / "containers/lab", "/usr/share/nexoris/lab")
     p.add(APP / "helper/nexoris-helper", "/usr/libexec/nexoris/nexoris-helper", 0o755)
     p.add(APP / "data/org.nexoris.helper.policy", "/usr/share/polkit-1/actions/org.nexoris.helper.policy")
     p.add(APP / "data/org.nexoris.ControlCenter.desktop", "/usr/share/applications/org.nexoris.ControlCenter.desktop")
@@ -167,7 +177,8 @@ fi
         " manager, and Pentest / Red Team / DFIR / OSINT workspaces with enforced scope.\n"
         " Privileged operations go through a polkit-authorised helper that only\n"
         " installs packages listed in the root-owned tool catalog.",
-        extra="Recommends: pipx, git, podman, nmap, sleuthkit\n",
+        extra="Recommends: pipx, git, podman, nmap, sleuthkit\n"
+              "Suggests: qemu-system-x86, docker.io\n",
     )
     return p
 

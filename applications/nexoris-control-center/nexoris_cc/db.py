@@ -274,6 +274,7 @@ class Database:
         new = not self.path.exists()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.path, isolation_level=None)  # explicit transactions
+        self._closed = False
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
@@ -306,18 +307,35 @@ class Database:
             self.conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {level};\nCOMMIT;")
 
     def close(self) -> None:
+        self._closed = True
         self.conn.close()
 
     # -- activity log -----------------------------------------------------
     def log(self, action: str, target: str = "", outcome: str = "ok", project_id: int | None = None, **detail: Any) -> None:
+        # The activity log is best-effort telemetry: a deferred UI callback can fire
+        # during shutdown, after the database is closed, and that must never crash
+        # the application. Writing to a closed connection is silently skipped.
+        if getattr(self, "_closed", False):
+            return
         actor = os.environ.get("USER") or str(os.getuid())
-        self.conn.execute(
-            "INSERT INTO activity_log (ts, actor, action, target, outcome, detail_json, project_id) VALUES (?,?,?,?,?,?,?)",
-            (utcnow(), actor, action, target, outcome, json.dumps(detail, default=str), project_id),
-        )
+        try:
+            self.conn.execute(
+                "INSERT INTO activity_log (ts, actor, action, target, outcome, detail_json, project_id) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (utcnow(), actor, action, target, outcome, json.dumps(detail, default=str), project_id),
+            )
+        except sqlite3.ProgrammingError:
+            pass   # connection closed between the check and the write
 
     def recent_activity(self, limit: int = 20) -> list[sqlite3.Row]:
-        return self.conn.execute("SELECT * FROM activity_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        # A deferred dashboard refresh can fire during shutdown, after close(); the
+        # dashboard then simply shows nothing rather than crashing.
+        if getattr(self, "_closed", False):
+            return []
+        try:
+            return self.conn.execute("SELECT * FROM activity_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        except sqlite3.ProgrammingError:
+            return []
 
     # -- favorites --------------------------------------------------------
     def favorites(self) -> set[str]:

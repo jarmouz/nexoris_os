@@ -44,9 +44,15 @@ def test_control_center_contents(debs):
     perms, owner = files["/usr/libexec/nexoris/nexoris-helper"]
     assert perms == "-rwxr-xr-x" and owner == "root/root"
     for f in ("/usr/bin/nexoris-control-center", "/usr/bin/nexoris-scope",
+              "/usr/bin/nexoris-lab", "/usr/bin/nexoris-lab-vm",
               "/usr/share/polkit-1/actions/org.nexoris.helper.policy",
               "/usr/share/applications/org.nexoris.ControlCenter.desktop",
-              "/usr/lib/python3/dist-packages/nexoris_cc/app.py", "/usr/share/nexoris/catalog/redteam.yaml"):
+              "/usr/lib/python3/dist-packages/nexoris_cc/app.py", "/usr/share/nexoris/catalog/redteam.yaml",
+              "/usr/share/nexoris/lab/apps/juice-shop.yaml", "/usr/share/nexoris/lab/apps/ad-lab.yaml",
+              "/usr/share/nexoris/lab/probe.yaml",
+              "/usr/share/nexoris/lab/build/samba-ad/Containerfile",
+              "/usr/share/nexoris/lab/build/samba-ad/entrypoint.sh",
+              "/usr/share/nexoris/icons/nav/lab.svg"):
         assert f in files, f
     assert all(owner == "root/root" for _, owner in files.values())
     assert not any("__pycache__" in f for f in files)

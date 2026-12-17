@@ -1,0 +1,27 @@
+Lab end-to-end check: webgoat
+1. deploy and wait for health
+    … pulling docker.io/webgoat/webgoat@sha256:95c23e70502d0e0e11a826a73889e2ca93f965171202c17c0c59353ba67be86a
+    … starting nxlab-webgoat-app
+  [PASS] all services healthy: app http://127.0.0.1:8080/WebGoat/login=HTTP 200
+2. isolation self-test
+  [PASS] lab network is internal (no route out): internal
+  [PASS] bridge interface is nxlab0: nxlab0
+  [PASS] published ports bound to 127.0.0.1 only: all lab ports are loopback-only
+  [PASS] lab cannot reach this computer's LAN address: blocked
+  [PASS] no internet access from the lab (IPv4): blocked
+  [PASS] no internet access from the lab (IPv6): blocked
+  [PASS] no outside DNS resolution from the lab: blocked
+  [PASS] no default route inside the lab: none
+3. practice project + scope
+  [PASS] scope allows 127.0.0.1 and refuses off-scope hosts
+4. scope enforcement refuses an out-of-scope target
+  [PASS] nmap against 8.8.8.8 is refused by scope
+5. scan the lab port through the workspace and import
+  [PASS] scan produced output XML
+  [PASS] nmap results imported: port 8080 expected among open ports
+6. reset (wipe) and verify healthy again
+    … starting nxlab-webgoat-app
+  [PASS] healthy after reset
+cleanup: removing lab
+
+14/14 checks passed
