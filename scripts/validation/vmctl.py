@@ -71,14 +71,16 @@ class VM:
 
     # ---------------------------------------------------------------- lifecycle
     def start(self, iso: Path | None, disk: Path | None, firmware: str = "uefi", live_kernel: bool = False,
-              memory: int = 4096, cpus: int = 4, disk_size: str = "40G", vars_file: Path | None = None) -> None:
+              memory: int = 4096, cpus: int = 4, disk_size: str = "40G", vars_file: Path | None = None,
+              disk_bus: str = "virtio", nic: str = "virtio-net-pci") -> None:
+        """disk_bus "sata" and nic "e1000" give the hardware an imported OVA gets in VMware/VirtualBox."""
         self.state.mkdir(parents=True, exist_ok=True)
         for p in (self.qmp_path, self.serial_path):
             p.unlink(missing_ok=True)
         accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg,thread=multi"
         cmd = ["qemu-system-x86_64", "-accel", accel, "-m", str(memory), "-smp", str(cpus), "-machine", "q35",
                "-vga", "std", "-display", "none", "-no-reboot",
-               "-nic", "user,model=virtio-net-pci", "-device", "qemu-xhci", "-device", "usb-tablet",
+               "-nic", f"user,model={nic}", "-device", "qemu-xhci", "-device", "usb-tablet",
                "-qmp", f"unix:{self.qmp_path},server=on,wait=off",
                "-chardev", f"socket,id=ser0,path={self.serial_path},server=on,wait=off,logfile={self.serial_log},"
                            "logappend=on",
@@ -97,7 +99,11 @@ class VM:
             if not disk.exists():
                 subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), disk_size], check=True,
                                stdout=subprocess.DEVNULL)
-            cmd += ["-drive", f"file={disk},if=virtio,format=qcow2,cache=unsafe"]
+            if disk_bus == "sata":
+                cmd += ["-drive", f"file={disk},if=none,id=hd0,format=qcow2,cache=writeback",
+                        "-device", "ahci,id=sata0", "-device", "ide-hd,drive=hd0,bus=sata0.0"]
+            else:
+                cmd += ["-drive", f"file={disk},if=virtio,format=qcow2,cache=writeback"]
         if iso is not None:
             cmd += ["-drive", f"file={iso},media=cdrom,if=none,id=cd0,readonly=on",
                     "-device", "ahci,id=ahci", "-device", "ide-cd,drive=cd0,bus=ahci.0"]
@@ -274,13 +280,16 @@ def main(argv=None) -> int:
     ap.add_argument("--disk", type=Path)
     ap.add_argument("--firmware", choices=["uefi", "uefi-sb", "bios"], default="uefi")
     ap.add_argument("--live-kernel", action="store_true")
+    ap.add_argument("--disk-bus", choices=["virtio", "sata"], default="virtio")
+    ap.add_argument("--nic", default="virtio-net-pci", help="QEMU NIC model, e.g. e1000")
+    ap.add_argument("--vars", type=Path, help="UEFI variable store to use (copied from OVMF if missing)")
     ap.add_argument("--double", action="store_true")
     ap.add_argument("--screen", default="1280x800")
     ap.add_argument("--timeout", type=float, default=600)
     a = ap.parse_args(argv)
     vm = VM(a.state)
     if a.action == "start":
-        vm.start(a.iso, a.disk, a.firmware, a.live_kernel)
+        vm.start(a.iso, a.disk, a.firmware, a.live_kernel, vars_file=a.vars, disk_bus=a.disk_bus, nic=a.nic)
         print(f"started pid {vm.pid()}")
     elif a.action == "status":
         print("running" if vm.running() else "stopped")

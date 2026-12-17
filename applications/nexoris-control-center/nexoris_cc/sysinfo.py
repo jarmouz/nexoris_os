@@ -189,16 +189,32 @@ def failed_units() -> Status:
     return Status(True, "All units OK")
 
 
+UPDATE_STAMP = Path("/var/lib/apt/periodic/update-success-stamp")
+
+
+def index_freshness(stamp: Path = UPDATE_STAMP, now: float | None = None) -> str:
+    """When the package index was last refreshed successfully.
+
+    The stamp is touched by apt after every successful update (NEXORIS hook and
+    apt's periodic job). The index files are no measure: apt gives them the
+    archive's Last-Modified time.
+    """
+    try:
+        age = (now if now is not None else time.time()) - stamp.stat().st_mtime
+    except OSError:
+        return "index refresh time unknown"
+    if age < 3600:
+        return f"index refreshed {max(age, 0) / 60:.0f} min ago"
+    if age < 2 * 86400:
+        return f"index refreshed {age / 3600:.0f} h ago"
+    return f"index refreshed {age / 86400:.0f} days ago"
+
+
 def pending_updates() -> Status:
     """Upgradable packages according to the *cached* index (no root, no network)."""
     if shutil.which("apt") is None:
         return Status(None, "Unknown", "apt is not available")
-    lists = Path("/var/lib/apt/lists")
-    try:
-        age_h = (time.time() - max(p.stat().st_mtime for p in lists.glob("*Packages*"))) / 3600
-        freshness = f"index refreshed {age_h:.0f} h ago"
-    except (ValueError, OSError):
-        freshness = "package index never refreshed"
+    freshness = index_freshness()
     rc, out = _run(["apt", "list", "--upgradable"], timeout=30)
     if rc != 0:
         return Status(None, "Unknown", "apt list failed")

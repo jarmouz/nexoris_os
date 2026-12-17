@@ -339,7 +339,7 @@ nexoris-os/
 │   └── tests/                   # unit, security and offscreen GUI tests
 ├── build/
 │   ├── live-build/              # auto/, config/package-lists, hooks, includes, profiles.yaml
-│   └── vm/                      # Packer templates + preseed for VMware/VirtualBox images (Phase 9)
+│   └── vm/                      # export_vm.py: installed disk → generalized OVA / VDI
 ├── config/
 │   ├── branding/                # logo, wallpaper, KDE colours, Konsole, SDDM, GRUB
 │   ├── security/                # nftables, sysctl, ssh, audit, apt, modprobe, pwquality
@@ -417,11 +417,19 @@ signing subkey on a hardware token).
 | Image format | OVF/OVA (VMDK, streamOptimized) | OVA (VMDK) and VDI |
 | 3D | `vmwgfx` with 3D on | VMSVGA, 3D off by default (Plasma works with software rendering) |
 
-**Build method (Phase 9):** HashiCorp Packer (`vmware-iso`, `virtualbox-iso` builders) boots the NEXORIS
-ISO and runs an unattended Calamares install (Calamares preset/`settings.conf` overrides), then exports:
+**Build method (implemented in Milestone 2):** no hypervisor-specific builder is needed.
+`install_test.py` installs the ISO in QEMU through the real installer (keyboard-driven, the same path a
+user takes), `inspect_installed_disk.py` audits the result, and `scripts/vm/export_vm.py` generalizes a
+copy (new machine ID at first boot, VM account `nexoris`, hostname `nexoris-vm`, logs removed) and
+converts it with `qemu-img`:
 
-* `nexoris-<profile>-<ver>-vmware.ova` (hardware version 19, EFI, vmxnet3, pvscsi/NVMe)
-* `nexoris-<profile>-<ver>-virtualbox.ova` + `.vdi` (EFI, VMSVGA, virtio-net, NAT + host-only)
+* `nexoris-<profile>-<ver>.ova`: OVF 1.0, streamOptimized VMDK, SHA-256 manifest; EFI firmware,
+  SATA/AHCI and Intel e1000 on NAT, which VMware Workstation and VirtualBox both import without drivers;
+* `nexoris-<profile>-<ver>.vdi` + `-virtualbox.sh` (`VBoxManage`: EFI, VMSVGA, NAT).
+
+The installed disk's ESP carries shim as `EFI/BOOT/BOOTX64.EFI`, so an imported VM with empty NVRAM boots
+with Secure Boot on. Packer was dropped: it would have duplicated the installer automation and needs the
+hypervisors on the build host.
 
 **Lab networking defaults in VMs:** one NAT adapter (internet), optional host-only adapter for attacking
 other lab VMs (e.g. Metasploitable). Bridged networking is never a default.
@@ -512,7 +520,7 @@ VirtualBox runs need those hypervisors and are tracked as manual test cases (`te
 | 6 Workspaces | scan profiles with scope enforcement, Nmap/Nuclei import, findings, evidence UI, PDF reports, ATT&CK planner, custody UI, OSINT collectors | end-to-end engagement on the lab produces a report |
 | 7 Lab | Podman/Compose lab with Juice Shop, DVWA, WebGoat, AD lab guide; snapshots/reset; service stacks | lab fully isolated (tested with nftables counters) |
 | 8 Hardening | AppArmor profile for helper/Control Center, AIDE, Lynis score target, CIS mapping, signed custody chain head | Lynis ≥ 80 on default install; security test suite green |
-| 9 Distribution | Packer VMware/VirtualBox OVAs, signed SHA256SUMS, NEXORIS APT repo, release docs | release checklist passes on all formats |
+| 9 Distribution | VMware/VirtualBox OVAs (export pipeline done in Milestone 2), signed SHA256SUMS, NEXORIS APT repo, release docs | release checklist passes on all formats |
 
 ---
 

@@ -266,6 +266,7 @@ def build_hardening(work: Path) -> Package:
     p.add(SEC / "audit/50-nexoris.rules", "/etc/audit/rules.d/50-nexoris.rules", conffile=True)
     p.add(SEC / "apt/50nexoris-unattended-upgrades", "/etc/apt/apt.conf.d/50nexoris-unattended-upgrades", conffile=True)
     p.add(SEC / "apt/20nexoris-auto-upgrades", "/etc/apt/apt.conf.d/20nexoris-auto-upgrades", conffile=True)
+    p.add(SEC / "apt/15nexoris-update-stamp", "/etc/apt/apt.conf.d/15nexoris-update-stamp", conffile=True)
     p.add(SEC / "modprobe/nexoris-blacklist.conf", "/etc/modprobe.d/nexoris-blacklist.conf", conffile=True)
     p.add(SEC / "login/pwquality.conf", "/etc/security/pwquality.conf.d/50-nexoris.conf", conffile=True)
     p.script("postinst", """

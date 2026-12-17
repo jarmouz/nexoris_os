@@ -68,7 +68,7 @@ def qemu_img_info(path: Path) -> dict:
 
 
 def item(parent, rasd: dict, required: bool = True):
-    el = ET.SubElement(parent, "Item")
+    el = ET.SubElement(parent, f"{{{NS['ovf']}}}Item")   # Item is an OVF element, not namespace-less
     if not required:
         el.set(f"{{{NS['ovf']}}}required", "false")
     for key in sorted(rasd):                     # rasd elements must be in alphabetical order
@@ -249,7 +249,7 @@ def main(argv=None) -> int:
 
     vmdk = a.out / f"{a.name}-disk1.vmdk"
     vdi = a.out / f"{a.name}.vdi"
-    print(f"converting {a.disk} -> {vmdk.name} (streamOptimized)")
+    print(f"converting {source.name} -> {vmdk.name} (streamOptimized)")
     subprocess.run(["qemu-img", "convert", "-p", "-O", "vmdk", "-o", "subformat=streamOptimized",
                     str(source), str(vmdk)], check=True)
     print(f"converting {source.name} -> {vdi.name}")

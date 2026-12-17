@@ -9,11 +9,16 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | K1 | Debian 13 has no VirtualBox Guest Additions | no shared clipboard or drag-and-drop in VirtualBox; resize works with VMSVGA | documented workaround; optional GA install (Phase 9) |
 | K2 | Out-of-tree kernel modules (VirtualBox GA, some Wi-Fi/GPU drivers) need MOK signing under Secure Boot | modules do not load until enrolled | documented |
 | K3 | hashcat has no GPU inside VMware/VirtualBox | CPU-only cracking in VMs | inherent |
-| K4 | Calamares uses `calamares-settings-debian` | the installer shows Debian branding and defaults | Phase 3 (NEXORIS Calamares branding) |
-| K5 | Plymouth uses a stock Debian theme | boot splash is not NEXORIS-branded | Phase 3 |
-| K7 | Boot menu entries keep live-build's generic labels ("Live system (amd64)"); the menu background, colours and console banner are NEXORIS | cosmetic | Phase 3 (custom `binary_grub_cfg`/syslinux templates) |
+| K4 | ~~Calamares uses `calamares-settings-debian`~~ | — | **resolved in Milestone 2**: `nexoris-installer` (own configuration and branding) |
+| K5 | ~~Plymouth uses a stock Debian theme~~ | — | **resolved in Milestone 2**: NEXORIS Plymouth theme |
+| K7 | ~~Boot menu entries keep live-build's generic labels~~ | — | **resolved in Milestone 2**: "NEXORIS OS Live" entries (binary hook, validator check) |
 | K8 | No installer entry in the boot menu: installation is started from the live desktop (Calamares) | users must boot the live system to install | by design (debian-installer is disabled); documented in INSTALLATION.md |
-| K9 | **AppArmor profiles are not loaded in the live session.** Debian's `apparmor.service` skips itself on the live overlay (`ConditionPathExists=!/run/live/overlay/work`); nftables and auditd do start | live session runs without AppArmor confinement; installed systems are expected to load profiles (installation not yet tested) | open — Phase 8: evaluate loading profiles on overlayfs; never weaken this silently |
+| K9 | **AppArmor profiles are not loaded in the live session.** Debian's `apparmor.service` skips itself on the live overlay (`ConditionPathExists=!/run/live/overlay/work`); nftables and auditd do start | live session runs without AppArmor confinement; installed systems load profiles (verified by booting an installed system, Milestone 2) | open — Phase 8: evaluate loading profiles on overlayfs; never weaken this silently |
+| K10 | First login on an installed system opens KDE's Welcome Center (Konqi, KDE links) rather than a NEXORIS welcome | cosmetic; it names the OS correctly | Phase 3: NEXORIS first-run welcome in the Control Center |
+| K11 | SDDM uses the Breeze layout over the NEXORIS wallpaper (no NEXORIS login theme yet) | cosmetic | Phase 3 |
+| K12 | Installed APT sources (written by Debian's Calamares helper) enable `deb-src` lines and `trixie-backports` | larger index downloads; backports are not pinned higher, so nothing is pulled in by default | evaluate a NEXORIS `sources-final` step |
+| K13 | VM images use the published account `nexoris`/`nexoris`; SDDM cannot handle an expired password, so a password change is not forced | anyone who knows the default can log in until it is changed | documented in the OVA annotation, the VirtualBox script and INSTALLATION.md; first-run prompt planned (Phase 9) |
+| K14 | Installer floor is 25 GiB, below the documented 40 GB minimum (needed so Calamares adds swap on 40 GB disks) | small disks install but leave little room for tools and evidence | by design; documented |
 | K6 | `ID=nexoris` in os-release may make vendor installers that check `ID=debian` refuse to run | rare third-party install failures | mitigated by `ID_LIKE=debian` and `DEBIAN_VERSION_CODENAME=trixie` |
 
 ## Control Center (Milestone 1)
@@ -34,9 +39,11 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | # | Issue | Status |
 |---|---|---|
 | B1 | ISO build is not bit-for-bit reproducible (mirror state, live-build timestamps); the NEXORIS `.deb`s are | Phase 9: snapshot.debian.org pinning |
-| B2 | VMware/VirtualBox OVA production (Packer) is designed but not implemented | Phase 9 |
+| B2 | ~~OVA production designed but not implemented~~ | **resolved in Milestone 2**: `scripts/vm/export_vm.py` (qemu-img + generalize; Packer not needed) |
 | B3 | Boot tests run under QEMU TCG when KVM is unavailable: slow, and timing-sensitive | acceptable for CI; use KVM runners for releases |
 | B5 | The live-build `contrib` area pulls firmware *installer* packages (e.g. `firmware-b43-installer`) that download from third-party hosts at install time; builds behind an allow-listed proxy fail | `contrib` is excluded; a test enforces it |
 | B6 | `boot_test.py serial` relies on journald forwarding to the serial console; under TCG the live system needs ~5–10 min to reach `graphical.target` | use KVM runners for routine CI |
 | B7 | Under TCG, `plasma-ksplash.service` hits its 40 s start timeout (the desktop is not ready in time); the session still starts. ksplash was verified to load Breeze's splash with the NEXORIS global theme | re-check under KVM |
-| B4 | VMware Workstation and VirtualBox have not been tested by the project yet | manual test cases in Phase 9 |
+| B4 | VMware Workstation and VirtualBox have not been tested by the project yet; the OVA/VDI are validated structurally and booted in QEMU on the hardware they declare (EFI, AHCI, e1000) | manual test cases V-VMW-1, V-VBX-1 |
+| B8 | A full installation test takes ~75 min under TCG; a host restart kills the test VM | run on KVM runners; `vmctl` uses `cache=writeback` so completed guest writes survive |
+| B9 | The ISOs built in Milestone 2 predate the APT update-stamp hook (dashboard index age) | fixed in source; included from the next build |

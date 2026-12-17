@@ -162,50 +162,54 @@ def phase_inspect(run: Run) -> None:
             run.results.append({"ok": m.group(1) == "PASS", "check": "disk: " + m.group(2), "detail": ""})
 
 
-def phase_boot(run: Run) -> None:
-    vm = VM(run.work / "vm-boot")
-    # Fresh variable store (Microsoft keys, no boot entries), as in a VM imported
-    # from the OVA or a disk moved to another machine: the firmware has to use
-    # the removable-media path EFI/BOOT/BOOTX64.EFI, which must be shim.
+def boot_and_check(run: Run, disk: Path, user: str, password: str, prefix: str = "1",
+                   extra_checks: list[tuple[str, str, str]] = (), **vm_options) -> None:
+    """Boot an installed disk with Secure Boot and an empty boot-entry store, log in, check it.
+
+    The fresh variable store (Microsoft keys, no boot entries) is what a VM
+    imported from the OVA or a disk moved to another machine sees: the firmware
+    has to use the removable-media path EFI/BOOT/BOOTX64.EFI, which must be shim.
+    """
     import shutil
     from vmctl import OVMF_VARS_MS
-    fresh = run.work / "OVMF_VARS.fresh.fd"
+    vm = VM(run.work / f"vm-boot{prefix}")
+    fresh = run.work / f"OVMF_VARS.fresh{prefix}.fd"
     shutil.copy(OVMF_VARS_MS, fresh)
-    vm.start(None, run.work / "disk.qcow2", firmware="uefi-sb", vars_file=fresh)
+    vm.start(None, disk, firmware="uefi-sb", vars_file=fresh, **vm_options)
     try:
-        for t, name in ((20, "11-boot-menu"), (15, "12-boot"), (30, "12-splash")):
+        for t, name in ((20, "1-boot-menu"), (15, "2-boot"), (30, "3-splash")):
             time.sleep(t)
-            run.shot(vm, name)
+            run.shot(vm, f"{prefix}{name}")
         time.sleep(540)                                     # SDDM under TCG
         vm.click(640, 300)                                  # wake the screen if it blanked
         time.sleep(5)
-        run.shot(vm, "13-login-screen")
+        run.shot(vm, f"{prefix}4-login-screen")
         # Text console login, then a serial getty for the checks (no image changes).
         vm.key("ctrl-alt-f3")
         time.sleep(15)
-        vm.type(USER + "\n")
+        vm.type(user + "\n")
         time.sleep(5)
-        vm.type(PASSWORD + "\n")
+        vm.type(password + "\n")
         time.sleep(30)
         vm.type("sudo systemctl start serial-getty@ttyS0.service\n")
         time.sleep(10)
-        vm.type(PASSWORD + "\n")
+        vm.type(password + "\n")
         time.sleep(15)
-        run.shot(vm, "14-text-console")
-        vm.login(USER, PASSWORD, timeout=300)
+        run.shot(vm, f"{prefix}5-text-console")
+        vm.login(user, password, timeout=300)
         # sudo asks for the password once per terminal (test password, test VM).
-        vm.sh(f"echo '{PASSWORD}' | sudo -S -v 2>/dev/null")
+        vm.sh(f"echo '{password}' | sudo -S -v 2>/dev/null")
         checks = [
             ("mokutil --sb-state", r"SecureBoot enabled", "Secure Boot is enforced"),
             ("cat /sys/kernel/security/lsm", r"apparmor", "AppArmor is an active LSM"),
             ("sudo aa-status --profiled", r"^[1-9]\d*$", "AppArmor profiles are loaded"),
             ("sudo nft list tables", r"inet nexoris", "NEXORIS nftables rules are loaded"),
             ("systemctl is-active auditd nftables apparmor", r"^active\nactive\nactive$", "auditd, nftables, apparmor active"),
-            ("getent passwd " + USER + " | cut -d: -f7", r"^/bin/zsh$", "user's login shell is zsh"),
+            ("getent passwd " + user + " | cut -d: -f7", r"^/bin/zsh$", "user's login shell is zsh"),
             ("id -nG", r"\bsudo\b", "user is in the sudo group"),
             ("sudo passwd -S root | cut -d' ' -f2", r"^L$", "root is locked"),
             (". /etc/os-release; echo $ID $VERSION_ID", r"^nexoris 1\.0$", "os-release: nexoris 1.0"),
-            ("swapon --noheadings --show=TYPE", r"partition", "swap partition active"),
+            ("cat /proc/swaps", r"^/dev/\S+\s+partition", "swap partition active"),
             ("systemctl is-active sddm", r"^active$", "SDDM running"),
             ("systemctl --failed --no-legend | wc -l", r"^0$", "no failed systemd units"),
             ("ss -Hltn | grep -v '127.0.0.1\\|\\[::1\\]' | wc -l", r"^0$", "no TCP service listening on the network"),
@@ -215,6 +219,7 @@ def phase_boot(run: Run) -> None:
              "EFI fallback loader is shim (booted through it: no NVRAM entry)"),
             ("sudo debconf-show grub-efi-amd64 | grep force_efi_extra_removable", r"true",
              "GRUB upgrades keep the EFI fallback path (force_efi_extra_removable)"),
+            *extra_checks,
         ]
         for command, pattern, desc in checks:
             status, out = vm.sh(command, timeout=120)
@@ -224,12 +229,16 @@ def phase_boot(run: Run) -> None:
             print(failed_units)
         vm.key("ctrl-alt-f1")
         time.sleep(10)
-        run.shot(vm, "15-login-screen-again")
+        run.shot(vm, f"{prefix}6-login-screen-again")
         vm.sh("sudo systemctl poweroff", timeout=30)
         vm.wait_exit(300)
     finally:
         if vm.running():
             vm.stop()
+
+
+def phase_boot(run: Run) -> None:
+    boot_and_check(run, run.work / "disk.qcow2", USER, PASSWORD, prefix="1")
 
 
 def main(argv=None) -> int:
