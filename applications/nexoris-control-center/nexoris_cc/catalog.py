@@ -44,6 +44,21 @@ _install_schema = {
         "port": {"type": "integer", "minimum": 1, "maximum": 65535},
         "url": {"type": "string", "pattern": r"^https://"},
         "verify": {"type": "string"},
+        # Automated release recipe (method release): see nexoris_cc.release.
+        "github": {"type": "string", "pattern": r"^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$"},
+        "assets": {
+            "type": "array", "minItems": 1,
+            "items": {
+                "type": "object", "required": ["name", "binaries"], "additionalProperties": False,
+                "properties": {
+                    "name": {"type": "string", "pattern": r"^[A-Za-z0-9_.{}\-]+$"},
+                    "binaries": {"type": "array", "minItems": 1,
+                                 "items": {"type": "string", "pattern": r"^[A-Za-z0-9._\-]+$"}},
+                },
+            },
+        },
+        "checksums": {"type": "string", "pattern": r"^[A-Za-z0-9_.{}\-]+$"},
+        "minisign": {"type": "string", "pattern": r"^RW[A-Za-z0-9+/]{54}$"},
     },
     "additionalProperties": False,
     "allOf": [
@@ -53,6 +68,9 @@ _install_schema = {
         {"if": {"properties": {"method": {"const": "cargo"}}}, "then": {"required": ["crate"]}},
         {"if": {"properties": {"method": {"const": "git"}}}, "then": {"required": ["repo"]}},
         {"if": {"properties": {"method": {"const": "release"}}}, "then": {"required": ["url", "verify"]}},
+        # A release recipe needs assets and at least one verification.
+        {"if": {"required": ["github"]}, "then": {
+            "required": ["assets"], "anyOf": [{"required": ["checksums"]}, {"required": ["minisign"]}]}},
         {"if": {"properties": {"method": {"const": "vendor"}}}, "then": {"required": ["url"]}},
         {
             "if": {"properties": {"method": {"const": "container"}}},

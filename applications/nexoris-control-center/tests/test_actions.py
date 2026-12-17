@@ -25,9 +25,9 @@ def test_every_tool_yields_argv_or_explanation(catalog, monkeypatch):
             assert not cmd.privileged or cmd.argv[0] == "pkexec"
 
 
-def test_release_and_vendor_are_manual(catalog):
+def test_release_without_recipe_and_vendor_are_manual(catalog):
     with pytest.raises(ActionUnavailable, match="verify"):
-        build_command(catalog.get("trivy"), "install")
+        build_command(catalog.get("autopsy"), "install")
     with pytest.raises(ActionUnavailable, match="vendor"):
         build_command(catalog.get("burpsuite-community"), "install")
 

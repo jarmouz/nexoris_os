@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
@@ -14,10 +16,11 @@ from nexoris_cc.actions import ActionUnavailable, build_command, command_env
 from nexoris_cc.catalog import TIERS, Catalog, Tool
 from nexoris_cc.db import Database
 from nexoris_cc.toolstatus import ToolStatus, detect_all
+from nexoris_cc.updates import UpdateInfo, check_all, dependencies, license_url, provenance
 from nexoris_cc.ui.theme import RISK_COLORS, TOKENS
 from nexoris_cc.ui.widgets import page_header, run_async
 
-ALL, FAVORITES, INSTALLED = "__all__", "__fav__", "__installed__"
+ALL, FAVORITES, INSTALLED, UPDATES = "__all__", "__fav__", "__installed__", "__updates__"
 COLUMNS = ["", "Tool", "Tier", "Risk", "Install", "Status"]
 
 
@@ -27,6 +30,8 @@ class ToolsPage(QWidget):
         self.setObjectName("Page")
         self.catalog, self.db = catalog, db
         self.status: dict[str, ToolStatus] = {}
+        self.updates: dict[str, UpdateInfo] = {}
+        self.details: dict[str, tuple[str, str]] = {}
         self.favorites = db.favorites()
         self.current: Tool | None = None
         self.proc: QProcess | None = None
@@ -53,7 +58,12 @@ class ToolsPage(QWidget):
         self.refresh_btn.clicked.connect(self.refresh_status)
         filters.addWidget(self.search, 1)
         filters.addWidget(self.tier)
+        self.updates_btn = QPushButton("Check for updates")
+        self.updates_btn.setToolTip("Compare installed tools with the APT cache, PyPI, the Go module proxy, "
+                                    "crates.io, GitHub releases and upstream git")
+        self.updates_btn.clicked.connect(self.check_updates)
         filters.addWidget(self.refresh_btn)
+        filters.addWidget(self.updates_btn)
         root.addLayout(filters)
 
         split = QSplitter(Qt.Horizontal)
@@ -64,7 +74,8 @@ class ToolsPage(QWidget):
         self.cats.setMaximumWidth(260)
         self.cats.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.cats.setWordWrap(True)
-        for key, label in ((ALL, "All tools"), (FAVORITES, "★ Favorites"), (INSTALLED, "Installed")):
+        for key, label in ((ALL, "All tools"), (FAVORITES, "★ Favorites"), (INSTALLED, "Installed"),
+                           (UPDATES, "Updates available")):
             item = QListWidgetItem(label)
             item.setData(Qt.UserRole, key)
             self.cats.addItem(item)
@@ -145,16 +156,48 @@ class ToolsPage(QWidget):
 
         run_async(lambda: detect_all(catalog), done, failed)
 
+    def check_updates(self) -> None:
+        installed = [t for t in self.catalog if self.status.get(t.id, ToolStatus(False)).installed]
+        if not installed:
+            self.console.appendPlainText("No installed tools to check (scan first).")
+            return
+        self.updates_btn.setEnabled(False)
+        self.updates_btn.setText("Checking…")
+        statuses = dict(self.status)
+
+        def done(result):
+            self.updates = result
+            self.updates_btn.setEnabled(True)
+            self.updates_btn.setText("Check for updates")
+            available = [self.catalog.get(k).name for k, u in result.items() if u.available]
+            failed = [self.catalog.get(k).name for k, u in result.items() if u.error]
+            self.console.appendPlainText(
+                f"Update check: {len(result)} installed tool(s) checked; "
+                f"{len(available)} update(s) available{': ' + ', '.join(available) if available else ''}"
+                f"{'; check failed for ' + ', '.join(failed) if failed else ''}.")
+            self.db.log("tool.update_check", "", checked=len(result), available=len(available), failed=len(failed))
+            self.render()
+            self._show_tool(self.current)
+
+        def failed(msg):
+            self.updates_btn.setEnabled(True)
+            self.updates_btn.setText("Check for updates")
+            self.console.appendPlainText(f"Update check failed:\n{msg}")
+
+        run_async(lambda: check_all(installed, statuses), done, failed)
+
     def visible_tools(self) -> list[Tool]:
         item = self.cats.currentItem()
         key = item.data(Qt.UserRole) if item else ALL
         tiers = [self.tier.currentData()] if self.tier.currentData() else None
-        category = None if key in (ALL, FAVORITES, INSTALLED) else key
+        category = None if key in (ALL, FAVORITES, INSTALLED, UPDATES) else key
         tools = self.catalog.search(self.search.text(), category=category, tiers=tiers)
         if key == FAVORITES:
             tools = [t for t in tools if t.id in self.favorites]
         elif key == INSTALLED:
             tools = [t for t in tools if self.status.get(t.id, ToolStatus(False)).installed]
+        elif key == UPDATES:
+            tools = [t for t in tools if self.updates.get(t.id) and self.updates[t.id].available]
         return tools
 
     def render(self) -> None:
@@ -172,9 +215,15 @@ class ToolsPage(QWidget):
             name.setToolTip(tool.description)
             risk = QTableWidgetItem(tool.risk)
             risk.setForeground(QColor(RISK_COLORS[tool.risk]))
-            status = QTableWidgetItem("…" if st is None else st.label)
+            upd = self.updates.get(tool.id)
+            text = "…" if st is None else st.label
+            if upd is not None and upd.available:
+                text += f"  ↑ {upd.latest}"
+            status = QTableWidgetItem(text)
             if st is not None and st.installed:
-                status.setForeground(QColor(TOKENS["ok"]))
+                status.setForeground(QColor(TOKENS["warn"] if upd is not None and upd.available else TOKENS["ok"]))
+            if upd is not None:
+                status.setToolTip(upd.label)
             name.setToolTip(f"{self.catalog.categories[tool.category].name}\n{tool.description}")
             cells = (star, name, QTableWidgetItem(tool.tier), risk, QTableWidgetItem(tool.method), status)
             for col, cell in enumerate(cells):
@@ -222,15 +271,29 @@ class ToolsPage(QWidget):
         except ActionUnavailable as exc:
             how = str(exc)
         cats = ", ".join(self.catalog.categories[c].name for c in (tool.category, *tool.also_in))
+        upd = self.updates.get(tool.id)
+        latest = "run “Check for updates”" if upd is None else (
+            f"{upd.latest} — {upd.label} ({upd.source})" if upd.latest else upd.label)
+        lic_url = license_url(tool.license)
+        licence = f"<a href='{lic_url}'>{tool.license}</a>" if lic_url else tool.license
+        details = self.details.get(tool.id)
+        if details is None:
+            self._load_details(tool)
+            prov, deps = "Loading…", "Loading…"
+        else:
+            prov, deps = details
         rows = [
             ("Category", cats),
             ("Status", "Checking…" if st is None else f"{st.label} — {st.detail}"),
             ("Tier", tool.tier),
             ("Risk class", f"<span style='color:{RISK_COLORS[tool.risk]}'>{tool.risk}</span>"),
-            ("Licence", tool.license),
+            ("Licence", licence),
             ("Maintenance", tool.maintenance),
             ("Install method", tool.method),
+            ("Latest version", latest if st is not None and st.installed else "—"),
             ("Debian packages", ", ".join(tool.apt_packages) or "—"),
+            ("Dependencies", html.escape(deps)),
+            ("Provenance", html.escape(prov)),
             ("Install command", how),
             ("Homepage", f"<a href='{tool.homepage}'>{tool.homepage}</a>"),
             ("Source / provenance", f"<a href='{tool.source}'>{tool.source}</a>"),
@@ -249,6 +312,15 @@ class ToolsPage(QWidget):
         self.info.setHtml(
             f"<h2 style='margin:0'>{tool.name}</h2><p>{tool.description}</p>{warn}{notes}<table>{table}</table>"
         )
+
+    def _load_details(self, tool: Tool) -> None:
+        def done(result):
+            self.details[tool.id] = result
+            if self.current is not None and self.current.id == tool.id:
+                self._show_tool(tool)
+
+        run_async(lambda: (provenance(tool), dependencies(tool)), done,
+                  lambda msg: self.details.__setitem__(tool.id, ("unavailable", "unavailable")))
 
     def _open_docs(self) -> None:
         if self.current:
@@ -329,4 +401,6 @@ class ToolsPage(QWidget):
         outcome = "ok" if code == 0 else ("refused" if code in (77, 126, 127) else "failed")
         self.console.appendPlainText(f"\n# exit code {code} ({outcome})\n")
         self.db.log(f"tool.{op}", tool.id, outcome=outcome, exit_code=code)
+        self.details.pop(tool.id, None)
+        self.updates.pop(tool.id, None)
         self.refresh_status()

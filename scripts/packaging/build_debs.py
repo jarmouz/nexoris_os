@@ -117,6 +117,8 @@ def build_control_center(work: Path) -> Package:
             "#!/usr/bin/python3\nimport sys\nfrom nexoris_cc.app import main\nsys.exit(main())\n", 0o755)
     p.write("/usr/bin/nexoris-scope",
             "#!/usr/bin/python3\nimport sys\nfrom nexoris_cc.scope_cli import main\nsys.exit(main())\n", 0o755)
+    p.write("/usr/bin/nexoris-release",
+            "#!/usr/bin/python3\nimport sys\nfrom nexoris_cc.release import main\nsys.exit(main())\n", 0o755)
     p.add(APP / "helper/nexoris-helper", "/usr/libexec/nexoris/nexoris-helper", 0o755)
     p.add(APP / "data/org.nexoris.helper.policy", "/usr/share/polkit-1/actions/org.nexoris.helper.policy")
     p.add(APP / "data/org.nexoris.ControlCenter.desktop", "/usr/share/applications/org.nexoris.ControlCenter.desktop")
@@ -130,7 +132,7 @@ fi
 """)
     p.control(
         ["python3 (>= 3.11)", "python3-pyside6.qtcore", "python3-pyside6.qtgui", "python3-pyside6.qtwidgets",
-         "python3-psutil", "python3-yaml", "python3-jsonschema", "pkexec", "polkitd"],
+         "python3-psutil", "python3-yaml", "python3-jsonschema", "pkexec", "polkitd", "minisign"],
         "NEXORIS Control Center\n"
         " Desktop control plane of NEXORIS OS: live system dashboard, security tool\n"
         " manager, and Pentest / Red Team / DFIR / OSINT workspaces with enforced scope.\n"

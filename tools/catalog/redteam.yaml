@@ -126,7 +126,16 @@ tools:
     risk: exploit
     launcher: cli
     binaries: [sliver-server, sliver-client]
-    install: {method: release, url: "https://github.com/BishopFox/sliver/releases", verify: "minisign/GPG signature published upstream"}
+    install:
+      method: release
+      url: "https://github.com/BishopFox/sliver/releases"
+      verify: "minisign signature, public key pinned from upstream's install script"
+      github: BishopFox/sliver
+      assets:
+        - {name: "sliver-server_linux-amd64", binaries: [sliver-server]}
+        - {name: "sliver-client_linux-amd64", binaries: [sliver-client]}
+      # From https://github.com/BishopFox/sliver/blob/master/docs/sliver-docs/public/install (SLIVER_MINISIGN_PUB_KEY).
+      minisign: "RWTZPg959v3b7tLG7VzKHRB1/QT+d3c71Uzetfa44qAoX5rH7mGoQTTR"
     notes: Isolated lab only. The server must never listen on a host or bridged interface without an explicit RoE.
     docs: https://sliver.sh/docs
 

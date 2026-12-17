@@ -91,3 +91,26 @@ def test_workspace_scope_check(app, window, db):
     page.check_input.setText("8.8.8.8")
     page._check_target()
     assert "OUT OF SCOPE" in page.check_result.text()
+
+
+def test_tool_manager_update_check_and_details(app, window, catalog, monkeypatch):
+    from nexoris_cc.toolstatus import ToolStatus
+    from nexoris_cc.ui import tools as tools_ui
+    from nexoris_cc.updates import UpdateInfo
+    window.show_page("tools")
+    page = window.page("tools")
+    pump(app, 2.0)
+    page.status = {t.id: ToolStatus(t.id in ("semgrep", "nmap"), "1.0") for t in catalog}
+    monkeypatch.setattr(tools_ui, "check_all", lambda tools, statuses: {
+        "semgrep": UpdateInfo("1.0", "1.1", True, "PyPI"), "nmap": UpdateInfo("1.0", "1.0", False, "APT cache")})
+    page.check_updates()
+    pump(app, 1.0)
+    assert "1 update(s) available: Semgrep" in page.console.toPlainText()
+    page.cats.setCurrentRow(3)  # Updates available
+    assert page.table.rowCount() == 1 and "↑ 1.1" in page.table.item(0, 5).text()
+    page.table.selectRow(0)
+    pump(app, 1.0)
+    text = page.info.toPlainText()
+    assert "Latest version" in text and "update available: 1.1" in text
+    assert "Provenance" in text and "PyPI project semgrep" in text
+    assert "Dependencies" in text and "pipx" in text

@@ -104,10 +104,16 @@ def build_command(tool: Tool, operation: str) -> Command:
             return Command(("podman", "image", "rm", image), False, f"remove image {image}")
         return Command(("podman", "pull", image), False, f"pull {image} into the rootless image store")
 
+    if method == "release" and "github" in inst:
+        verb = {"install": "install", "update": "update", "remove": "remove"}[operation]
+        verified = "minisign signature" if "minisign" in inst else "SHA-256 checksum file"
+        return Command((*paths.release_cli(), verb, tool.id), False,
+                       f"{operation} the latest upstream release into ~/.local (verified by {verified})")
+
     if method == "release":
         raise ActionUnavailable(
             f"Download the release from {inst['url']} and verify it ({inst['verify']}) before use. "
-            "Automated signature-verified release installs are planned for Phase 5."
+            "NEXORIS has no automated recipe for this release yet."
         )
     if method == "vendor":
         raise ActionUnavailable(

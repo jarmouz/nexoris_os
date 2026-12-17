@@ -168,6 +168,13 @@ def detect(tool: Tool, dpkg: dict[str, str] | None = None, pipx: dict[str, str] 
             return ToolStatus(False, detail=f"container image {image}")
         return ToolStatus(False, detail="container stack (lab manager)")
 
+    if method == "release" and "github" in tool.install:
+        from nexoris_cc.release import manifest
+        record = manifest(tool.id)
+        if record:
+            verified = "minisign" if "minisign_key" in record.get("verification", {}) else "SHA-256"
+            return ToolStatus(True, record.get("version", ""), f"release {record.get('tag', '')}, verified ({verified})")
+
     # go, cargo, release, vendor: look for the binary.
     for b in tool.binaries:
         location = find_binary(b)

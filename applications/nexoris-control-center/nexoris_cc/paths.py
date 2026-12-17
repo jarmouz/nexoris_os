@@ -64,3 +64,12 @@ def user_bin_dirs() -> list[Path]:
 
 
 HELPER_PATH = Path("/usr/libexec/nexoris/nexoris-helper")
+RELEASE_CLI = Path("/usr/bin/nexoris-release")
+
+
+def release_cli() -> tuple[str, ...]:
+    """argv prefix of the verified release installer (installed wrapper, or the module in a checkout)."""
+    if RELEASE_CLI.exists():
+        return (str(RELEASE_CLI),)
+    import sys
+    return (sys.executable, "-m", "nexoris_cc.release")
