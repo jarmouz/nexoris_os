@@ -13,7 +13,9 @@ def test_secure_boot_states(tmp_path):
     assert sysinfo.secure_boot_status(tmp_path).label == "Legacy BIOS"
     efivars = tmp_path / "firmware/efi/efivars"
     efivars.mkdir(parents=True)
-    assert sysinfo.secure_boot_status(tmp_path).label == "Unknown"
+    assert sysinfo.secure_boot_status(tmp_path).label == "Unknown"        # efivarfs empty: not mounted
+    (efivars / "BootOrder-8be4df61-93ca-11d2-aa0d-00e098032b8c").write_bytes(b"\x07\x00\x00\x00\x00\x00")
+    assert sysinfo.secure_boot_status(tmp_path).label == "Disabled"       # firmware without Secure Boot
     assert sysinfo.SECURE_BOOT_VAR == "SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"  # EFI_GLOBAL_VARIABLE
     var = efivars / sysinfo.SECURE_BOOT_VAR
     var.write_bytes(b"\x06\x00\x00\x00\x01")

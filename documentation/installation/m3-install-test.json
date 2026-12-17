@@ -1,0 +1,377 @@
+[
+  {
+    "ok": true,
+    "check": "desktop launcher starts Calamares with the NEXORIS config",
+    "detail": "2231 /usr/bin/calamares -c /usr/share/nexoris/installer"
+  },
+  {
+    "ok": true,
+    "check": "Calamares ran every job without error",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "last installer job reached",
+    "detail": "2026-12-17 - 07:37:43 [6]:     Starting job \"Run command '/usr/share/calamares/helpers/calamares-sources-media -u'\" ( 40 / 42 ) \n2026-12-17 - 07:38:01 [6]:     Starting job \"Run command '/usr/share/calamares/helpers/calamares-sources-final'\" ( 41 / 42 ) \n2026-12-17 - 07:38:02 [6]:     Starting job \"Unmounting file systems\u2026\" ( 42 / 42 ) "
+  },
+  {
+    "ok": true,
+    "check": "installation took 41 minutes",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: GPT partition table",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: EFI system partition present",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: Linux root partition present",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: root partition is named nexoris",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: swap partition present",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: /etc/os-release identifies NEXORIS OS",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: console banner is NEXORIS OS",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: hostname follows the installer template (nexoris-<user>)",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: exactly one regular user account",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: user analyst has zsh as login shell",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: user analyst has a hashed password",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: user analyst is in the sudo group (privileges via sudo)",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: root account is locked",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: live user 'nexoris' was not copied to the installed system",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: live-only package removed: live-boot",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: live-only package removed: live-config",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: live-only package removed: nexoris-installer",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: live-only package removed: calamares-settings-debian",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: live-only package removed: calamares",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: no SSH server installed",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: package installed: nexoris-control-center",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: package installed: nexoris-branding",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: package installed: nexoris-hardening",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: package installed: nexoris-terminal",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: package installed: shim-signed",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: package installed: grub-efi-amd64-signed",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: GRUB platform package installed (from the ISO pool, so kernel/GRUB updates reinstall the bootloader)",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: GRUB menu entries say NEXORIS OS",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: kernel command line enables AppArmor",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: fstab mounts / by UUID",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: fstab activates the swap partition",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: nftables.service enabled",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: apparmor.service enabled",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: auditd.service enabled",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: SDDM is the enabled display manager",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: no automatic login configured",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: Plymouth theme is NEXORIS",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: initramfs carries the NEXORIS splash",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: APT security repository configured",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: installation medium removed from APT sources",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: no installer leftovers in /etc",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: ESP: shim installed in EFI/debian (Secure Boot first stage)",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: ESP: signed GRUB in EFI/debian (its built-in prefix)",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: ESP: removable-media fallback loader present",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: ESP: fallback loader EFI/BOOT/BOOTX64.EFI is shim (Secure Boot without an NVRAM entry)",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "disk: ESP: GRUB next to the fallback shim",
+    "detail": ""
+  },
+  {
+    "ok": true,
+    "check": "Secure Boot is enforced",
+    "detail": "SecureBoot enabled"
+  },
+  {
+    "ok": true,
+    "check": "AppArmor is an active LSM",
+    "detail": "lockdown,capability,landlock,yama,apparmor,bpf,ipe,ima,evm"
+  },
+  {
+    "ok": true,
+    "check": "AppArmor profiles are loaded",
+    "detail": "138"
+  },
+  {
+    "ok": true,
+    "check": "NEXORIS nftables rules are loaded",
+    "detail": "table inet nexoris"
+  },
+  {
+    "ok": true,
+    "check": "auditd, nftables, apparmor active",
+    "detail": "active\nactive\nactive"
+  },
+  {
+    "ok": true,
+    "check": "user's login shell is zsh",
+    "detail": "/bin/zsh"
+  },
+  {
+    "ok": true,
+    "check": "user is in the sudo group",
+    "detail": "analyst cdrom sudo audio dip video plugdev netdev bluetooth lpadmin scanner"
+  },
+  {
+    "ok": true,
+    "check": "root is locked",
+    "detail": "L"
+  },
+  {
+    "ok": true,
+    "check": "os-release: nexoris 1.0",
+    "detail": "nexoris 1.0"
+  },
+  {
+    "ok": true,
+    "check": "swap partition active",
+    "detail": "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/dev/vda3                               partition\t4141660\t\t0\t\t-2"
+  },
+  {
+    "ok": true,
+    "check": "SDDM running",
+    "detail": "active"
+  },
+  {
+    "ok": true,
+    "check": "no failed systemd units",
+    "detail": "0"
+  },
+  {
+    "ok": true,
+    "check": "no TCP service listening on the network",
+    "detail": "0"
+  },
+  {
+    "ok": true,
+    "check": "kernel command line enables AppArmor",
+    "detail": "BOOT_IMAGE=/boot/vmlinuz-6.12.122+deb13-amd64 root=UUID=ff7cef53-53ce-4a23-9ed1-6dfe70368b36 ro quiet splash apparmor=1 security=apparmor"
+  },
+  {
+    "ok": true,
+    "check": "Plymouth theme nexoris",
+    "detail": "nexoris"
+  },
+  {
+    "ok": true,
+    "check": "EFI fallback loader is shim (booted through it: no NVRAM entry)",
+    "detail": "same"
+  },
+  {
+    "ok": true,
+    "check": "GRUB upgrades keep the EFI fallback path (force_efi_extra_removable)",
+    "detail": "* grub2/force_efi_extra_removable: true"
+  },
+  {
+    "ok": true,
+    "check": "SDDM uses the NEXORIS login theme",
+    "detail": "Current=nexoris"
+  },
+  {
+    "ok": true,
+    "check": "running greeter loaded the NEXORIS theme",
+    "detail": "/usr/bin/sddm-greeter-qt6 --socket /tmp/sddm-:0-CMqKim --theme /usr/share/sddm/themes/nexoris"
+  },
+  {
+    "ok": true,
+    "check": "KDE Welcome Center plugin diverted",
+    "detail": "diversion of /usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/kded/kded_plasma-welcome.so to /usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/kded/kded_plasma-welcome.so.nexoris-disabled by nexoris-control-center"
+  },
+  {
+    "ok": true,
+    "check": "NEXORIS Welcome autostarts at login",
+    "detail": "Exec=nexoris-welcome --autostart"
+  },
+  {
+    "ok": true,
+    "check": "Control Center reports Secure Boot Enabled (as the user)",
+    "detail": "-rw-r--r--\nEnabled"
+  },
+  {
+    "ok": true,
+    "check": "Plasma session started from the NEXORIS greeter",
+    "detail": "1"
+  },
+  {
+    "ok": true,
+    "check": "NEXORIS Welcome opened at first login",
+    "detail": "1"
+  },
+  {
+    "ok": true,
+    "check": "KDE Welcome Center did not open",
+    "detail": "0"
+  }
+]

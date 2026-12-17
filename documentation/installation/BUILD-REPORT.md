@@ -1,8 +1,122 @@
 # Build and test reports
 
 Every result in these reports comes from a command that ran; nothing is extrapolated. Re-run the
-commands in [BUILDING.md](BUILDING.md) to reproduce them. Host for both milestones: Ubuntu 24.04
+commands in [BUILDING.md](BUILDING.md) to reproduce them. Host for all milestones: Ubuntu 24.04
 container, 4 vCPU, 15 GiB RAM, **no KVM** (QEMU TCG emulation, 10–30× slower than KVM).
+
+# Milestone 3 — branding finished, toolkit installers and update tracking
+
+Date: 2026-12-17 · Profile: `core` · Version: `1.0`
+
+## Image
+
+| File | SHA-256 | Packages |
+|---|---|---|
+| `nexoris-core-1.0-amd64.hybrid.iso` (3.0 GiB) | `285666aba7a1dd1a8949d2dd190798c09538cae66a80435fc3ad59bdd6218c54` | 2075 |
+
+`validate-iso.sh`: **35 passed, 0 failed**. Test suite: **193 passed, 1 skipped** (plus 1 network test, run separately: passed). This image also carries the
+Milestone 2 fixes that were not in the Milestone 2 ISOs (APT update stamp, live session never locks).
+The Offensive ISO and the OVA/VDI were not rebuilt in this milestone.
+
+## What was built
+
+* **Verified release installer** (`nexoris-release`, per user, no root): latest GitHub release over
+  HTTPS from GitHub hosts only, size limits, verification before anything is installed — SHA-256 from
+  the release's checksum file (Trivy, Grype) or a minisign signature checked against the public key
+  pinned in the catalog (Sliver) — binaries extracted by name only, linked into `~/.local/bin`, a
+  manifest of what was verified. It refuses foreign hosts, untrusted certificates, mismatches,
+  unsigned files and files in `~/.local/bin` it does not manage.
+* **Update tracking** in the Tool Manager: installed vs. latest version from each tool's source (APT
+  cache, PyPI, Go module proxy, crates.io, GitHub releases, upstream git); "Updates available" view.
+* **Tool details**: dependencies (Debian `Depends`, or the toolchain needed), licence linked to SPDX,
+  provenance — where the tool comes from and what was verified.
+* **Login screen**: original NEXORIS SDDM theme (Qt 6 QML) — no account list, session choice,
+  power buttons, authorised-use notice; SDDM's on-screen keyboard turned off.
+* **NEXORIS Welcome** replaces KDE's Welcome Center: responsible use, live checks (firewall,
+  AppArmor, Secure Boot, updates), shortcuts. KDE's Welcome Center plugin is diverted away.
+* **Icons**: original icons for the Control Center, Welcome and installer; navigation icons.
+* **Catalog install test** (`scripts/validation/catalog_install_test.py`).
+
+## Catalog install and removal test (executed)
+
+Every catalog tool was installed and removed in a fresh Debian 13 chroot (debootstrap) with the
+NEXORIS packages, using the Control Center's own commands: the NEXORIS helper for Debian packages
+(called directly as root — pkexec, the one step not exercised, needs a desktop session), and the
+per-user argv as an unprivileged user otherwise. After installing, the Control Center's detection
+must report the tool; after removing, it must not. Full table:
+[catalog-test/catalog-install-results.md](catalog-test/catalog-install-results.md).
+
+| Result | Tools |
+|---|---|
+| **pass** (installed, detected, removed, gone) | **65**: all 42 Debian packages except openssl; 12 pipx; 6 go; 1 cargo; 5 git |
+| kept (protected) | 1: openssl — the helper refuses to remove it because `ca-certificates` would go with it (by design) |
+| manual by design | 13: vendor software (Burp Suite, SharpHound), multi-container services (Greenbone, BloodHound CE, Caldera, Timesketch, SpiderFoot), releases without a verifiable recipe (Autopsy, Velociraptor), and 4 container images (rootless Podman does not run in a chroot; a pull is tested in the VM below) |
+| blocked by the test network | 3: Trivy, Grype, Sliver — this build machine's proxy refuses GitHub API and release downloads (HTTP 403). The installer logic is tested against a local HTTPS server instead (10 tests, including real minisign signatures) |
+
+The first run found three defects, fixed and re-run (pass):
+
+| Tool | Defect | Fix |
+|---|---|---|
+| theHarvester | upstream's development branch now requires Python ≥ 3.14 (Debian 13: 3.13) | pinned to the 4.11.1 release tag |
+| feroxbuster | releases after 2.11.0 do not build with Debian 13's Rust 1.85 | catalog version pins for cargo; pinned to 2.11.0 |
+| ProjectDiscovery httpx | still "installed" after removal: Debian's unrelated `/usr/bin/httpx` (python3-httpx) matched by name | Go tools are detected only if the binary's Go build information names the catalog package |
+
+## Installation and installed-system test (executed, final image)
+
+`scripts/validation/install_test.py` on the image above, under QEMU TCG (no KVM), UEFI with Secure
+Boot enforced: install through the live desktop's NEXORIS launcher, inspect the disk offline, then
+boot the installed disk with Microsoft keys and an empty boot-entry store, log in on the console for
+system checks, and log in **through the NEXORIS login screen** for desktop checks.
+Result: **75 passed, 0 failed** (installation 41 min; results in
+[m3-install-test.json](m3-install-test.json)).
+
+New in this milestone, all passed:
+
+| Check | How |
+|---|---|
+| SDDM is configured for and runs the NEXORIS theme | `/etc/sddm.conf.d`, greeter process arguments |
+| Graphical login through the NEXORIS greeter starts Plasma | user name and password typed into the theme; `plasmashell` running as the user |
+| NEXORIS Welcome opens at first login, KDE's Welcome Center does not | process checks; dpkg diversion of `kded_plasma-welcome.so` listed |
+| Control Center reports Secure Boot **Enabled**, as the user | `nexoris_cc.sysinfo` run unprivileged |
+
+| Login screen (installed) | First login (installed) |
+|---|---|
+| ![](screenshots/m3-installed-login-screen.png) | ![](screenshots/m3-installed-welcome.png) |
+
+The live session shows NEXORIS Welcome with the installer shortcut, and no KDE Welcome Center:
+
+![](screenshots/m3-live-welcome.png)
+
+### Checked by hand in an installed VM (previous build of this milestone)
+
+On the first Milestone 3 image (identical apart from the Secure Boot fix below), driven step by step:
+
+* Control Center navigation icons, dashboard values ("index refreshed 2 min ago" — the APT stamp
+  hook carried over from Milestone 2 works).
+* Tool Manager **Check for updates** on the 17 preinstalled tools: real queries, 0 updates
+  available (fresh install).
+* Container tool through the Control Center's own command: `podman pull
+  docker.io/aquasec/kube-bench:latest` as the user, detected as installed, `kube-bench version` →
+  v0.17.0, removed with the Control Center's remove command, detected as gone. (The test VM had to
+  trust this build machine's TLS-intercepting proxy CA; a normal network needs nothing extra.)
+
+| Dashboard with navigation icons | Update check |
+|---|---|
+| ![](screenshots/m3-installed-dashboard-nav-icons.png) | ![](screenshots/m3-installed-update-check.png) |
+
+### Defects found by the VM tests and fixed
+
+| Defect | Fix |
+|---|---|
+| Secure Boot always "Unknown" in Welcome and the dashboard: the code used a wrong EFI variable GUID | correct `EFI_GLOBAL_VARIABLE` GUID, pinned by a test; the final image reports **Enabled** |
+| Firmware without Secure Boot support (the live test's plain OVMF) shows "Unknown" | reported as **Disabled** when the EFI variable store has no SecureBoot variable. Fixed in source after the final image was built (unit-tested; not yet in an image) |
+| Install test: completion not detected with this Calamares version; greeter assumed on tty1 (it is on tty2) | test fixed |
+
+### Not tested in this milestone
+
+* The release installer against real GitHub (this machine's proxy refuses GitHub downloads; see C9).
+* pkexec prompt for the catalog's Debian packages in the installed VM (tested in Milestone 2).
+* The Offensive ISO, OVA and VDI were not rebuilt (B11); VMware/VirtualBox themselves (B4).
 
 # Milestone 2 — installable and fully branded
 

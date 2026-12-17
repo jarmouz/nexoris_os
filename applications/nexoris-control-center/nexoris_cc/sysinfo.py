@@ -199,6 +199,11 @@ def secure_boot_status(sys_root: Path = Path("/sys")) -> Status:
         return Status(None, "Legacy BIOS", "booted without UEFI: Secure Boot does not apply")
     try:
         data = (efi / "efivars" / SECURE_BOOT_VAR).read_bytes()
+    except FileNotFoundError:
+        if (efi / "efivars").is_dir() and any((efi / "efivars").iterdir()):
+            # UEFI 2.3.1+: firmware without Secure Boot support defines no SecureBoot variable.
+            return Status(False, "Disabled", "UEFI firmware without Secure Boot support")
+        return Status(None, "Unknown", "EFI variables are not available (efivarfs not mounted)")
     except OSError:
         return Status(None, "Unknown", "SecureBoot variable not readable")
     # efivarfs: 4 bytes of attributes, then the value (1 byte).

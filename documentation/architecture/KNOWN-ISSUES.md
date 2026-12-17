@@ -14,8 +14,8 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | K7 | ~~Boot menu entries keep live-build's generic labels~~ | — | **resolved in Milestone 2**: "NEXORIS OS Live" entries (binary hook, validator check) |
 | K8 | No installer entry in the boot menu: installation is started from the live desktop (Calamares) | users must boot the live system to install | by design (debian-installer is disabled); documented in INSTALLATION.md |
 | K9 | **AppArmor profiles are not loaded in the live session.** Debian's `apparmor.service` skips itself on the live overlay (`ConditionPathExists=!/run/live/overlay/work`); nftables and auditd do start | live session runs without AppArmor confinement; installed systems load profiles (verified by booting an installed system, Milestone 2) | open — Phase 8: evaluate loading profiles on overlayfs; never weaken this silently |
-| K10 | ~~First login opens KDE's Welcome Center~~ | — | **resolved in Milestone 3**: NEXORIS Welcome; KDE's kded module disabled (VM_RESULT_K10) |
-| K11 | ~~SDDM uses the Breeze layout~~ | — | **resolved in Milestone 3**: NEXORIS SDDM theme; on-screen keyboard turned off (VM_RESULT_K11) |
+| K10 | ~~First login opens KDE's Welcome Center~~ | — | **resolved in Milestone 3**: NEXORIS Welcome; KDE's Welcome Center plugin diverted; verified on an installed system: NEXORIS Welcome opens at first login, KDE's does not |
+| K11 | ~~SDDM uses the Breeze layout~~ | — | **resolved in Milestone 3**: NEXORIS SDDM theme; on-screen keyboard turned off; verified on an installed system (login through the theme) |
 | K12 | Installed APT sources (written by Debian's Calamares helper) enable `deb-src` lines and `trixie-backports` | larger index downloads; backports are not pinned higher, so nothing is pulled in by default | evaluate a NEXORIS `sources-final` step |
 | K13 | VM images use the published account `nexoris`/`nexoris`; SDDM cannot handle an expired password, so a password change is not forced | anyone who knows the default can log in until it is changed | documented in the OVA annotation, the VirtualBox script and INSTALLATION.md; first-run prompt planned (Phase 9) |
 | K14 | Installer floor is 25 GiB, below the documented 40 GB minimum (needed so Calamares adds swap on 40 GB disks) | small disks install but leave little room for tools and evidence | by design; documented |
@@ -33,6 +33,8 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | C6 | Install/remove of pipx/go/cargo/git tools runs as the user without a sandbox beyond the per-user venv/dir | Phase 8: AppArmor/bubblewrap confinement |
 | C7 | No AppArmor profile for `nexoris-helper` or the Control Center yet | Phase 8 |
 | C8 | Activity log is per user, not tamper-evident (the custody chain is) | Phase 8 |
+| C9 | The release installer (Trivy, Grype, Sliver) has not run against real GitHub: this build machine's proxy refuses GitHub API and release downloads. It is tested against a local HTTPS server with real checksum files and minisign signatures | test on an unrestricted network before release |
+| C10 | On UEFI firmware without Secure Boot support the Milestone 3 Core ISO reports Secure Boot "Unknown" instead of "Disabled" | fixed in source (unit-tested); included from the next build |
 
 ## Build
 
@@ -46,5 +48,7 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | B7 | Under TCG, `plasma-ksplash.service` hits its 40 s start timeout (the desktop is not ready in time); the session still starts. ksplash was verified to load Breeze's splash with the NEXORIS global theme | re-check under KVM |
 | B4 | VMware Workstation and VirtualBox have not been tested by the project yet; the OVA/VDI are validated structurally and booted in QEMU on the hardware they declare (EFI, AHCI, e1000) | manual test cases V-VMW-1, V-VBX-1 |
 | B8 | A full installation test takes ~75 min under TCG; a host restart kills the test VM | run on KVM runners; `vmctl` uses `cache=writeback` so completed guest writes survive |
-| B9 | The ISOs built in Milestone 2 predate the APT update-stamp hook (dashboard index age) | fixed in source; included from the next build |
-| B10 | The ISOs built in Milestone 2 lock the live session's screen after 5 min (settings written too late by an autostart entry); the live password is `live` | fixed in source (live-config component, verified in a live VM); included from the next build |
+| B9 | ~~The Milestone 2 ISOs predate the APT update-stamp hook~~ | **resolved**: included in the Milestone 3 Core ISO (dashboard showed "index refreshed 2 min ago" on the installed system) |
+| B10 | ~~The Milestone 2 ISOs lock the live session's screen after 5 min~~ | **resolved** in the Milestone 3 Core ISO (the live session stayed unlocked through a ~75 min installation) |
+| B11 | The Offensive ISO, OVA and VDI were not rebuilt in Milestone 3: they still carry Milestone 2 behaviour (KDE Welcome Center, Breeze login screen, live screen lock) | rebuild with the next release |
+| B12 | Container image pulls could only be tested in the VM after trusting this build machine's TLS-intercepting proxy CA in the throwaway test VM | inherent to the build environment; a normal network needs no extra CA |
