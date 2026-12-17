@@ -106,7 +106,7 @@ class DashboardPage(QWidget):
         self.slow_timer = QTimer(self, interval=SLOW_REFRESH_MS, timeout=lambda: self.refresh(slow=True))
         self.fast_timer.start()
         self.slow_timer.start()
-        QTimer.singleShot(0, lambda: self.refresh(slow=True))
+        QTimer.singleShot(0, self, lambda: self.refresh(slow=True))  # cancelled if the page is destroyed
 
     @staticmethod
     def _setup_table(table: QTableWidget) -> None:

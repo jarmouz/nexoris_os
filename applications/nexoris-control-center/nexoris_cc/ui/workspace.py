@@ -1,35 +1,36 @@
-"""Workspace page: engagement projects with an enforced, authorised scope.
+"""Workspace page: engagement projects, each with tabs suited to its kind.
 
-Shared by the Pentest, Red Team, DFIR and OSINT workspaces in Milestone 1.
-Kind-specific features (scan profiles, ATT&CK planning, custody UI, OSINT
-collectors) arrive in Phase 6; their data model already exists in db.py.
+Pentest   Overview · Assets · Scans · Findings · Evidence · Report
+Red Team  Overview · Rules of Engagement · Campaigns · Findings · Evidence · Report
+DFIR      Overview · Evidence & custody · Analysis · Timeline · Report
+OSINT     Overview · Collection · Evidence · Report
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView,
-    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton,
-    QRadioButton, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+    QPlainTextEdit, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from nexoris_cc.db import Database
-from nexoris_cc.scope import ScopeError
-from nexoris_cc.ui.theme import TOKENS
-from nexoris_cc.ui.widgets import Card, page_header
+from nexoris_cc.ui.widgets import page_header
+from nexoris_cc.ui.ws_common import ProjectTab
+from nexoris_cc.ui.ws_dfir import AnalysisTab, TimelineTab
+from nexoris_cc.ui.ws_osint import CollectTab
+from nexoris_cc.ui.ws_pentest import ScansTab
+from nexoris_cc.ui.ws_redteam import CampaignsTab, RoeTab
+from nexoris_cc.ui.ws_shared import AssetsTab, EvidenceTab, FindingsTab, OverviewTab, ReportTab
 
 KIND_TEXT = {
     "pentest": ("Pentest Workspace", "Assessment projects with an authorised target scope. Every scan launched from "
-                "NEXORIS is checked against it.",
-                "Next (Phase 6): scan profiles, Nmap/Nuclei import, findings, evidence and PDF reports."),
-    "redteam": ("Red Team Workspace", "Adversary-simulation engagements bound to Rules of Engagement and scope.",
-                "Next (Phase 6): ATT&CK technique planning, campaigns, Caldera and Atomic Red Team integration."),
+                "NEXORIS is checked against it."),
+    "redteam": ("Red Team Workspace", "Adversary-simulation engagements bound to Rules of Engagement and scope, "
+                "planned with MITRE ATT&CK."),
     "dfir": ("DFIR Workspace", "Investigation cases. Evidence is hashed on intake and tracked with a "
-             "tamper-evident chain of custody.",
-             "Next (Phase 6): evidence intake UI, hash verification, timelines, memory/disk analysis launchers."),
-    "osint": ("OSINT Workspace", "Lawful public-source research tied to an authorised investigation.",
-              "Next (Phase 6): DNS, certificate-transparency and asset-discovery collectors with evidence export."),
+             "tamper-evident chain of custody."),
+    "osint": ("OSINT Workspace", "Lawful public-source research tied to an authorised investigation."),
 }
 
 
@@ -78,12 +79,25 @@ class NewProjectDialog(QDialog):
         self.accept()
 
 
+def build_tabs(kind: str, db: Database, on_changed) -> list[ProjectTab]:
+    overview = OverviewTab(db, on_changed)
+    if kind == "pentest":
+        return [overview, AssetsTab(db), ScansTab(db), FindingsTab(db), EvidenceTab(db), ReportTab(db)]
+    if kind == "redteam":
+        return [overview, RoeTab(db, on_changed), CampaignsTab(db), FindingsTab(db), EvidenceTab(db), ReportTab(db)]
+    if kind == "dfir":
+        evidence = EvidenceTab(db, custody=True)
+        evidence.title = "Evidence & custody"
+        return [overview, evidence, AnalysisTab(db), TimelineTab(db), ReportTab(db)]
+    return [overview, CollectTab(db), EvidenceTab(db), ReportTab(db)]
+
+
 class WorkspacePage(QWidget):
     def __init__(self, kind: str, db: Database, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("Page")
         self.kind, self.db = kind, db
-        title, subtitle, upcoming = KIND_TEXT[kind]
+        title, subtitle = KIND_TEXT[kind]
 
         root = QVBoxLayout(self)
         root.setContentsMargins(28, 24, 28, 24)
@@ -105,61 +119,42 @@ class WorkspacePage(QWidget):
         llay.addWidget(self.projects, 1)
         split.addWidget(left)
 
-        right = QWidget()
-        rlay = QVBoxLayout(right)
-        rlay.setContentsMargins(0, 0, 0, 0)
-        self.summary = QLabel("Create or select a project.")
-        self.summary.setWordWrap(True)
-        self.summary.setTextFormat(Qt.RichText)
-        summary_card = Card("Project")
-        summary_card.body.addWidget(self.summary)
-        rlay.addWidget(summary_card)
-
-        scope_card = Card("Authorised scope")
-        add_row = QHBoxLayout()
-        self.scope_input = QLineEdit(placeholderText="IP, CIDR, domain, *.wildcard or https:// URL")
-        self.scope_input.returnPressed.connect(self._add_scope)
-        self.in_radio = QRadioButton("In scope")
-        self.in_radio.setChecked(True)
-        self.out_radio = QRadioButton("Exclude")
-        add_btn = QPushButton("Add")
-        add_btn.clicked.connect(self._add_scope)
-        for w in (self.scope_input, self.in_radio, self.out_radio, add_btn):
-            add_row.addWidget(w, 1 if w is self.scope_input else 0)
-        scope_card.body.addLayout(add_row)
-        self.scope_table = QTableWidget(0, 4)
-        self.scope_table.setHorizontalHeaderLabels(["", "Type", "Value", "Note"])
-        self.scope_table.verticalHeader().setVisible(False)
-        self.scope_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.scope_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.scope_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.scope_table.horizontalHeader().setStretchLastSection(True)
-        scope_card.body.addWidget(self.scope_table)
-        rm_btn = QPushButton("Remove selected entry")
-        rm_btn.clicked.connect(self._remove_scope)
-        scope_card.body.addWidget(rm_btn, 0, Qt.AlignLeft)
-
-        check_row = QHBoxLayout()
-        self.check_input = QLineEdit(placeholderText="Check a target before testing it…")
-        self.check_input.returnPressed.connect(self._check_target)
-        check_btn = QPushButton("Check")
-        check_btn.clicked.connect(self._check_target)
-        check_row.addWidget(self.check_input, 1)
-        check_row.addWidget(check_btn)
-        scope_card.body.addLayout(check_row)
-        self.check_result = QLabel("")
-        self.check_result.setTextFormat(Qt.RichText)
-        scope_card.body.addWidget(self.check_result)
-        rlay.addWidget(scope_card, 1)
-
-        roadmap = QLabel(upcoming)
-        roadmap.setObjectName("Muted")
-        roadmap.setWordWrap(True)
-        rlay.addWidget(roadmap)
-        split.addWidget(right)
-        split.setSizes([280, 900])
+        self.tabs = QTabWidget()
+        self.tab_list = build_tabs(kind, db, self._project_changed)
+        for tab in self.tab_list:
+            self.tabs.addTab(tab, tab.title.replace("&", "&&"))  # a single & would mark a shortcut key
+        self.tabs.currentChanged.connect(lambda i: self.tab_list[i].refresh())
+        split.addWidget(self.tabs)
+        split.setSizes([250, 1000])
+        self.overview: OverviewTab = self.tab_list[0]  # type: ignore[assignment]
 
         self.reload()
+
+    # Milestone 1 API, kept for callers and tests.
+    @property
+    def scope_input(self):
+        return self.overview.scope_input
+
+    @property
+    def scope_table(self):
+        return self.overview.scope_table
+
+    @property
+    def check_input(self):
+        return self.overview.check_input
+
+    @property
+    def check_result(self):
+        return self.overview.check_result
+
+    def _add_scope(self) -> None:
+        self.overview._add_scope()
+
+    def _check_target(self) -> None:
+        self.overview._check_target()
+
+    def tab(self, cls):
+        return next(t for t in self.tab_list if isinstance(t, cls))
 
     # -------------------------------------------------------------------
     def current_project_id(self) -> int | None:
@@ -167,6 +162,7 @@ class WorkspacePage(QWidget):
         return item.data(Qt.UserRole) if item else None
 
     def reload(self, select: int | None = None) -> None:
+        select = select if select is not None else self.current_project_id()
         self.projects.blockSignals(True)
         self.projects.clear()
         for row in self.db.projects(self.kind):
@@ -180,6 +176,18 @@ class WorkspacePage(QWidget):
             self.projects.setCurrentRow(0)
         self._show_project()
 
+    def _project_changed(self) -> None:
+        self.reload(select=self.current_project_id())
+
+    def _show_project(self) -> None:
+        pid = self.current_project_id()
+        for tab in self.tab_list:
+            tab.set_project(pid)
+
+    def refresh_tabs(self) -> None:
+        for tab in self.tab_list:
+            tab.refresh()
+
     def _new_project(self) -> None:
         dlg = NewProjectDialog(self.kind, self)
         if dlg.exec() != QDialog.Accepted:
@@ -190,68 +198,3 @@ class WorkspacePage(QWidget):
             start_date=dlg.start.date().toString(Qt.ISODate), end_date=dlg.end.date().toString(Qt.ISODate),
         )
         self.reload(select=pid)
-
-    def _show_project(self) -> None:
-        pid = self.current_project_id()
-        self.check_result.clear()
-        if pid is None:
-            self.summary.setText("Create or select a project.")
-            self.scope_table.setRowCount(0)
-            return
-        p = self.db.project(pid)
-        muted = TOKENS["muted"]
-        self.summary.setText(
-            f"<b style='font-size:13pt'>{p['name']}</b><br>"
-            f"<span style='color:{muted}'>Client:</span> {p['client'] or '—'} &nbsp; "
-            f"<span style='color:{muted}'>Status:</span> {p['status']} &nbsp; "
-            f"<span style='color:{muted}'>Window:</span> {p['start_date'] or '?'} → {p['end_date'] or '?'}<br>"
-            f"<span style='color:{muted}'>Authorisation:</span> {p['authorization_ref'] or '—'} "
-            f"(by {p['authorized_by'] or '—'})"
-        )
-        rows = self.db.scope_rows(pid)
-        self.scope_table.setRowCount(len(rows))
-        for r, row in enumerate(rows):
-            flag = QTableWidgetItem("IN" if row["in_scope"] else "OUT")
-            flag.setForeground(Qt.green if row["in_scope"] else Qt.red)
-            flag.setData(Qt.UserRole, row["id"])
-            for c, item in enumerate((flag, QTableWidgetItem(row["kind"]), QTableWidgetItem(row["value"]),
-                                      QTableWidgetItem(row["note"]))):
-                self.scope_table.setItem(r, c, item)
-
-    def _add_scope(self) -> None:
-        pid = self.current_project_id()
-        text = self.scope_input.text().strip()
-        if pid is None or not text:
-            return
-        in_scope = self.in_radio.isChecked()
-        try:
-            self.db.add_scope(pid, text, in_scope=in_scope)
-        except ScopeError as exc:
-            if "confirm it explicitly" in str(exc):
-                answer = QMessageBox.warning(
-                    self, "Very wide range", f"{exc}.\n\nAdd it anyway? Make sure the authorisation covers it.",
-                    QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
-                if answer != QMessageBox.Yes:
-                    return
-                self.db.add_scope(pid, text, in_scope=in_scope, allow_wide=True)
-            else:
-                QMessageBox.warning(self, "Invalid scope entry", str(exc))
-                return
-        self.scope_input.clear()
-        self._show_project()
-
-    def _remove_scope(self) -> None:
-        rows = self.scope_table.selectionModel().selectedRows()
-        if rows:
-            self.db.remove_scope(self.scope_table.item(rows[0].row(), 0).data(Qt.UserRole))
-            self._show_project()
-
-    def _check_target(self) -> None:
-        pid = self.current_project_id()
-        target = self.check_input.text().strip()
-        if pid is None or not target:
-            return
-        allowed, reason = self.db.scope(pid).check(target)
-        color = TOKENS["ok"] if allowed else TOKENS["bad"]
-        verdict = "IN SCOPE" if allowed else "OUT OF SCOPE"
-        self.check_result.setText(f"<b style='color:{color}'>{verdict}</b> — {target}: {reason}")
