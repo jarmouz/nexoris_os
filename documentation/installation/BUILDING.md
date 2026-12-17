@@ -85,3 +85,18 @@ while it runs. The input disk is not changed.
 scripts/packaging/build_debs.py              # all four nexoris-* packages → build/dist/debs/
 scripts/packaging/build_debs.py nexoris-control-center
 ```
+
+## Workspace end-to-end check
+
+On a NEXORIS system, or a Debian 13 system with the `nexoris-control-center` package installed and
+`nmap`, `sleuthkit`, `e2fsprogs`, `fdisk` and `poppler-utils` present, as an ordinary user:
+
+```sh
+python3 -I scripts/validation/e2e_workspaces.py --out ~/e2e --screenshots
+# Optional: point it at an Atomic Red Team checkout to include the execution-plan check
+NEXORIS_ATOMICS_DIR=~/atomic-red-team/atomics python3 -I scripts/validation/e2e_workspaces.py --out ~/e2e
+```
+
+Everything stays on the machine: the scan target is a throw-away web service on 127.0.0.1, the DNS
+zone is served from 127.0.0.1 and the disk image is built on the spot. The script prints one line per
+check and exits non-zero at the first failure.

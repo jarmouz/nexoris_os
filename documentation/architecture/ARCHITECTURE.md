@@ -252,19 +252,19 @@ NEXORIS Control Center
 ├── Tool Manager ......... categories · favorites · installed · search · tier filter        [M1 ✔]
 │   └── tool detail ...... provenance, licence, command preview, install/update/remove, docs
 ├── Pentest .............. projects · scope · target check                                 [M1 ✔]
-│   ├── Assets & services (Nmap XML import) ......................................... [Phase 6]
-│   ├── Scan profiles (scope-enforced launches) ...................................... [Phase 6]
-│   ├── Findings · Evidence · PDF report ............................................. [Phase 6]
+│   ├── Assets & services (Nmap XML / nuclei / WhatWeb import) ........................ [M4 ✔]
+│   ├── Scan profiles (scope-enforced, unprivileged launches) ......................... [M4 ✔]
+│   ├── Findings (CVSS 3.1) · Evidence · PDF report .................................. [M4 ✔]
 ├── Red Team ............. projects · scope                                                [M1 ✔]
-│   ├── Rules of Engagement · ATT&CK planner · campaigns ............................. [Phase 6]
-│   └── Caldera / Atomic Red Team integration ........................................ [Phase 6]
+│   ├── Rules of Engagement · ATT&CK planner · campaigns · Navigator layer ............ [M4 ✔]
+│   └── Atomic Red Team plan export · Caldera operation import ........................ [M4 ✔]
 ├── DFIR ................. cases                                                          [M1 ✔]
-│   ├── Evidence intake (hashing) · chain of custody (data model done in M1) ......... [Phase 6]
-│   └── Timeline · memory/disk analysis launchers .................................... [Phase 6]
+│   ├── Evidence intake (hashing, read-only copy) · chain of custody .................. [M4 ✔]
+│   └── Timeline · Sleuth Kit / Volatility 3 / ExifTool launchers ..................... [M4 ✔]
 ├── OSINT ................ investigations · scope                                        [M1 ✔]
-│   └── DNS / CT / asset collectors · evidence export ................................ [Phase 6]
+│   └── DNS / CT / subfinder collectors · evidence export ............................. [M4 ✔]
 ├── Lab .................. container lab, snapshots, reset ............................ [Phase 7]
-├── Learning Center ...... methodologies, ATT&CK/OWASP/NIST references, per-tool docs     [M1 ✔]
+├── Learning Center ...... guides, exercises, offline ATT&CK KB, OWASP, references, tool docs [M4 ✔]
 └── Settings ............. updates policy, firewall exceptions, privacy .............. [Phase 8]
 ```
 
@@ -274,7 +274,9 @@ NEXORIS Control Center
 
 Per-user SQLite database at `$XDG_DATA_HOME/nexoris/nexoris.db` (file mode 0600, WAL, foreign keys on).
 Migrations are numbered and tracked with `PRAGMA user_version` (`nexoris_cc/db.py`). The full schema is
-implemented and tested in Milestone 1, including the tables the Phase 6 UIs will use.
+implemented and tested in Milestone 1; migration 2 (Milestone 4) adds scan run status, evidence kinds and
+stored copies, finding de-duplication keys, campaign technique details, timeline event kinds, OSINT scope
+flags and the reports table.
 
 ```mermaid
 erDiagram

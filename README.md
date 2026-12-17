@@ -5,7 +5,9 @@
 **Master the Cyber Domain.** A Debian 13–based operating system for penetration testing, red teaming,
 DFIR, OSINT and security research, with a native control plane and a security-first default install.
 
-> Status: **Phase 1 (architecture) complete, Milestone 1 implemented.** See
+> Status: **Milestones 1–4 implemented**: bootable and installable Core and Offensive ISOs, VM images,
+> NEXORIS branding, the Control Center with its tool manager and the four workspaces. The isolated lab,
+> full hardening and the release infrastructure are next. See
 > [ARCHITECTURE.md](documentation/architecture/ARCHITECTURE.md) and the
 > [build report](documentation/installation/BUILD-REPORT.md) for what has been built and tested.
 
@@ -13,7 +15,7 @@ DFIR, OSINT and security research, with a native control plane and a security-fi
 
 | Component | Path | State |
 |---|---|---|
-| NEXORIS Control Center (PySide6): live dashboard, Security Tool Manager, Pentest/Red Team/DFIR/OSINT workspaces with enforced scope, Learning Center | `applications/nexoris-control-center` | working, tested |
+| NEXORIS Control Center (PySide6): live dashboard, Security Tool Manager, Pentest/Red Team/DFIR/OSINT workspaces (scope-enforced scans, findings with CVSS 3.1, evidence and chain of custody, ATT&CK campaigns, DFIR analysis and timeline, OSINT collection, PDF reports), Learning Center | `applications/nexoris-control-center` | working, tested |
 | Privileged helper + polkit policy (catalog allow-listed `apt`, audit-logged) | `applications/nexoris-control-center/helper` | working, security-tested |
 | Tool catalog: 82 tools, 9 categories, verified against Debian 13 | `tools/catalog` | done |
 | Branding: logo, wallpaper, KDE colours, Konsole, SDDM, GRUB | `config/branding` | Milestone 1 set |
@@ -21,12 +23,14 @@ DFIR, OSINT and security research, with a native control plane and a security-fi
 | Terminal: zsh environment, banner, tmux, session recording | `config/system/terminal` | done |
 | Debian packages (`nexoris-*`), reproducible | `scripts/packaging` | done |
 | live-build tree, ISO profiles (Core/Offensive/Professional), build + validation scripts | `build/live-build`, `scripts/build`, `scripts/validation` | done |
-| Isolated lab, VM images, release signing | — | Phases 7 and 9 |
+| VM images (OVA, VDI) | `scripts/vm` | done (Milestone 2) |
+| Isolated lab · signed package repository and releases | — | Phases 7 and 9 |
 
 ## Quick start (development)
 
 ```sh
-# Run the Control Center from a checkout (Debian 13: apt install python3-pyside6.qtwidgets python3-psutil python3-yaml python3-jsonschema)
+# Run the Control Center from a checkout (Debian 13: apt install python3-pyside6.qtwidgets python3-psutil
+#   python3-yaml python3-jsonschema python3-defusedxml python3-dnspython qt6-svg-plugins fonts-dejavu-core)
 cd applications/nexoris-control-center
 python3 -m nexoris_cc
 

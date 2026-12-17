@@ -1,0 +1,31 @@
+# scripts/validation/e2e_workspaces.py, run as user 'analyst' (uid 1000) in a Debian 13 (trixie) system
+# with nexoris-control-center_0.1.0_all.deb installed; python3 -I (installed package, not the checkout); 2026-12-17T16:11Z
+nexoris_cc from /usr/lib/python3/dist-packages/nexoris_cc
+PASS  running as an unprivileged user
+PASS  out-of-scope scan refused
+PASS  nmap scan ran as the user
+PASS  open port imported as an asset service
+PASS  scan output kept as evidence
+PASS  CVSS 3.1 base score computed (5.3)
+PASS  evidence stored and hash verified
+PASS  pentest PDF report contains scope, authorisation, services and findings
+PASS  technique against an out-of-scope host refused
+PASS  ATT&CK Navigator layer built
+PASS  Atomic Red Team tests listed for T1082
+PASS  Atomic execution plan exported (not run)
+PASS  red team PDF report contains campaign and RoE
+PASS  fsstat identified the ext4 file system
+PASS  timeline shows the deleted file
+PASS  chain of custody intact
+PASS  custody records acquisition, transfer and each analysis
+PASS  DFIR PDF report contains evidence register and custody
+PASS  DNS records collected for an in-scope domain
+PASS  collection for an out-of-scope domain refused
+PASS  OSINT results exported as evidence
+saved <out>/ws-pentest-scans.png
+saved <out>/ws-pentest-findings.png
+saved <out>/ws-redteam-campaigns.png
+saved <out>/ws-dfir-evidence.png
+saved <out>/ws-dfir-timeline.png
+saved <out>/ws-osint-collection.png
+21 checks passed

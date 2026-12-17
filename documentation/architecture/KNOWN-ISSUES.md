@@ -29,12 +29,26 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | C2 | "Updates" counts upgrades known to the *cached* APT index; it does not refresh the index (that needs root) | by design; refresh button via helper in Phase 4 |
 | C3 | ~~`release` tools are manual~~ Trivy, Grype and Sliver install through the verified release installer (Milestone 3). Autopsy and Velociraptor still show instructions (no verifiable recipe: Velociraptor's signing key is not published where the project can pin it; Autopsy needs a Java/Sleuth Kit setup). Trivy and Grype are verified by checksum file only: their cosign signatures are not checked (cosign is not in Debian 13) | partly resolved |
 | C4 | Multi-container services (Greenbone, BloodHound CE, Caldera, Timesketch) cannot be deployed from the UI | Phase 7 Lab/Service manager |
-| C5 | Workspaces implement projects and scope; scans, findings UI, evidence UI and reports are not implemented yet (the database schema is) | Phase 6 |
+| C5 | ~~Workspaces implement projects and scope only~~ | **resolved in Milestone 4**: scans, assets, findings, evidence and custody, campaigns, DFIR analysis and timeline, OSINT collection, PDF reports |
 | C6 | Install/remove of pipx/go/cargo/git tools runs as the user without a sandbox beyond the per-user venv/dir | Phase 8: AppArmor/bubblewrap confinement |
 | C7 | No AppArmor profile for `nexoris-helper` or the Control Center yet | Phase 8 |
 | C8 | Activity log is per user, not tamper-evident (the custody chain is) | Phase 8 |
 | C9 | The release installer (Trivy, Grype, Sliver) has not run against real GitHub: this build machine's proxy refuses GitHub API and release downloads. It is tested against a local HTTPS server with real checksum files and minisign signatures | test on an unrestricted network before release |
 | C10 | On UEFI firmware without Secure Boot support the Milestone 3 Core ISO reports Secure Boot "Unknown" instead of "Disabled" | fixed in source (unit-tested); included from the next build |
+
+## Workspaces (Milestone 4)
+
+| # | Issue | Status |
+|---|---|---|
+| W1 | Certificate-transparency collection has not reached crt.sh: this build machine's network refuses the host. It is tested against a local server answering in crt.sh's JSON format | test on an unrestricted network before release |
+| W2 | The Caldera integration was checked against a real Caldera 5.4.0 server for the read-only calls only (health, operation list, wrong-key refusal, unknown operation). Importing an operation's links is tested with data in Caldera's link format; no Caldera agent was run, so no real operation has been imported | test in the isolated lab (Phase 7) |
+| W3 | Not run against the real tools here: nuclei, subfinder (GitHub downloads are refused by this build machine's proxy) and Volatility 3 (not packaged in Debian 13; no memory image available). Their command lines are unit-tested and their output parsers use the formats from the tools' documentation and source | test with the tools installed |
+| W4 | Atomic Red Team execution plans are generated and checked, never executed, by design: the operator runs them on authorised hosts. The plan has not been run through PowerShell's Invoke-AtomicRedTeam here | test in the lab (Phase 7) |
+| W5 | Scans run as the user: nmap uses TCP connect scans; SYN, UDP and OS detection (which need root) are not offered | by design; a helper action for privileged scan profiles may be added in Phase 8 |
+| W6 | The Caldera API key is stored in `~/.config/nexoris/caldera.json` (mode 0600), not in the desktop keyring | Phase 8: KWallet / Secret Service |
+| W7 | PDF reports include the first 300 timeline events; the full timeline stays in the case database | by design; CSV timeline export planned |
+| W8 | Report text is rendered without kerning (needed so "fi" and similar pairs copy out of the PDF as separate letters with PySide6 6.8) | cosmetic |
+| W9 | The ISO images were not rebuilt in Milestone 4. The new Control Center package was built, installed in a Debian 13 system and tested there (unit and GUI suites, end-to-end script as an unprivileged user), but not inside a booted NEXORIS image | included in the next ISO build |
 
 ## Build
 

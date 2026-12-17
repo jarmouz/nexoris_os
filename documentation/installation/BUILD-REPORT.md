@@ -4,6 +4,78 @@ Every result in these reports comes from a command that ran; nothing is extrapol
 commands in [BUILDING.md](BUILDING.md) to reproduce them. Host for all milestones: Ubuntu 24.04
 container, 4 vCPU, 15 GiB RAM, **no KVM** (QEMU TCG emulation, 10–30× slower than KVM).
 
+# Milestone 4 — workspaces
+
+Date: 2026-12-17 · Component: `nexoris-control-center` 0.1.0 · ISO images: not rebuilt (see W9 in
+[KNOWN-ISSUES.md](../architecture/KNOWN-ISSUES.md))
+
+## What was built
+
+| Area | Implementation |
+|---|---|
+| Storage | Database migration 2; per-project private folders (`scans`, `evidence`, `analysis`, `exports`, `reports`, mode 0700) |
+| Pentest | Six scan profiles (nmap ×4, nuclei, WhatWeb) launched as the user after a scope, authorisation, date-window and RoE check; Nmap XML (defusedxml), nuclei JSONL and WhatWeb JSON importers; assets and services; findings with CVSS 3.1 base scoring |
+| Evidence | Read-only stored copy with verified hash (or in-place hashing for large images); hash-linked chain of custody; evidence linked to findings |
+| Red Team | Rules of Engagement records; offline MITRE ATT&CK Enterprise 20.1 (generated from MITRE's STIX bundle, SHA-256 pinned, with MITRE's notice); campaigns with per-target techniques and outcomes; ATT&CK Navigator layer export; Atomic Red Team test selection and execution-plan export; MITRE Caldera REST client and operation import |
+| DFIR | mmls, fsstat, fls + mactime, Volatility 3 (fixed plugin list) and ExifTool launchers on the verified copy; outputs kept as evidence with *analyzed* custody events; timeline from Sleuth Kit body files and imported mactime / Plaso / l2tcsv CSV |
+| OSINT | DNS (dnspython), certificate transparency (crt.sh), subfinder; in-scope flag on every result; promotion to assets; JSON + CSV export as evidence |
+| Reports | PDF per project kind (Qt `QPdfWriter`): authorisation, scope, RoE, activity, assets, findings, campaigns, OSINT, timeline, evidence register re-hashed at generation, chains of custody, activity log |
+| UI | Tabbed workspaces (6 / 6 / 5 / 4 tabs); Learning Center with workflow guides, four exercises, offline ATT&CK browser, OWASP Top 10 (2021), references and tool documentation |
+
+## Tests (executed)
+
+| Suite | Where | Result |
+|---|---|---|
+| Whole repository (`python3 -m pytest`) | build host: Ubuntu 24.04, Python 3.13, PySide6 6.12 | **260 passed**, 1 skipped (no sshd) |
+| Whole repository | Debian 13 chroot: Python 3.13, PySide6 6.8.2 (the version NEXORIS ships) | **256 passed**, 5 skipped (shellcheck, zsh, rsvg-convert, QtQuick, sshd not installed there) |
+| New in this milestone | `test_scans` 22, `test_cvss` 15, `test_redteam` 8, `test_osint` 4, `test_dfir` 3, `test_reports` 3, `test_workspaces_gui` 6, `test_learning` 5 | 66 tests, included above |
+
+Real tools used by these tests: **nmap** scans a throw-away HTTP service on 127.0.0.1 (from the engine
+and from the GUI's Scans tab); **Sleuth Kit** analyses an MBR disk image with an ext4 partition and a
+deleted file, built by the test; **pdftotext** reads every generated report. DNS collection queries a
+local authoritative DNS server started by the test.
+
+### End-to-end run on the installed package (executed)
+
+`scripts/validation/e2e_workspaces.py` drove all four workspaces through the **installed**
+`nexoris-control-center` package (`python3 -I`, so not the checkout) as an unprivileged user in the
+Debian 13 system: **21 of 21 checks passed**. Output: [m4-e2e-workspaces.txt](m4-e2e-workspaces.txt).
+It covers a real nmap scan and import, an out-of-scope refusal in each workspace, CVSS scoring,
+evidence storage and verification, an Atomic Red Team plan from real Atomic Red Team test definitions,
+three Sleuth Kit analyses with their custody events, the deleted file in the timeline, DNS collection
+and export, and the text of three PDF reports. The workspace screenshots in the
+[user guide](../user-guide/CONTROL-CENTER.md) were taken in the same run.
+
+Also run by hand in the same Debian system with the installed package: the **WhatWeb** profile against
+a local web service (finished, asset imported with its fingerprint) and the **ExifTool** analysis of a
+JPEG with EXIF data (camera make, model and date extracted; *analyzed* custody event recorded; chain
+intact). Learning Center exercise 3's shell commands were run verbatim as an unprivileged user: `mmls`
+finds the partition at sector 2048 and `fls` lists `exfil.zip` as deleted.
+
+**MITRE Caldera 5.4.0** (from its official repository, run locally): health check, operation list, a
+wrong API key ("Caldera refused the API key") and an unknown operation were checked with the NEXORIS
+client. No agent was run, so operation import is tested with data in Caldera's link format only (W2).
+
+## Defects found by these tests and fixed
+
+- **PDF text: "fi" extracted as a ligature character** on Debian, so searching the report for "file"
+  failed. Text shaping is now off for report text.
+- **Report tables squeezed**: Qt's print path added its own 2 cm margins on top of the page margins
+  (138 mm instead of 170 mm usable), and unbreakable ISO timestamps and 64-digit hashes forced columns
+  wide, so IP addresses and statuses wrapped mid-word. Margins fixed; timestamps printed as
+  `YYYY-MM-DD HH:MM:SS`; digests in four groups of 16; column widths retuned.
+- **Dashboard crash after its page was destroyed**: a deferred refresh timer fired on a deleted widget
+  (seen as a test failure on PySide6 6.8 only). The timer is now bound to the page.
+- **Tab label "Evidence _custody"**: `&` was read as a shortcut marker.
+- **Missing package dependencies**: `python3-defusedxml`, `python3-dnspython`, `qt6-svg-plugins` (the
+  navigation icons stayed blank without it) and `fonts-dejavu-core` added; the ATT&CK data is installed
+  to `/usr/share/nexoris/data/attack/`.
+
+## Not tested in this milestone
+
+crt.sh itself (network refused here, W1), nuclei, subfinder and Volatility 3 against real data (W3),
+running an Atomic plan (W4), and the workspaces inside a booted NEXORIS image (W9).
+
 # Milestone 3 — branding finished, toolkit installers and update tracking
 
 Date: 2026-12-17 · Profile: `core` · Version: `1.0`

@@ -68,7 +68,16 @@ turns off.
 
 ## Workspaces (Pentest, Red Team, DFIR, OSINT)
 
-![Pentest workspace](screenshots/pentest.png)
+Each workspace lists its projects on the left; the selected project opens in tabs:
+
+| Workspace | Tabs |
+|---|---|
+| Pentest | Overview · Assets · Scans · Findings · Evidence · Report |
+| Red Team | Overview · Rules of Engagement · Campaigns · Findings · Evidence · Report |
+| DFIR | Overview · Evidence & custody · Analysis · Timeline · Report |
+| OSINT | Overview · Collection · Evidence · Report |
+
+### Authorisation and scope (Overview)
 
 1. **New project**: name, client, authorisation reference and authoriser (required, except for
    internal DFIR cases), and the engagement window.
@@ -84,21 +93,123 @@ export NEXORIS_PROJECT="Example perimeter assessment"
 nexoris-scope filter < candidate-hosts.txt > in-scope.txt     # drops and explains out-of-scope lines
 ```
 
-`check` exits with status 3 if any target is out of scope, so scripts can stop on it.
+`check` exits with status 3 if any target is out of scope, so scripts can stop on it. The project's
+status, client, dates and authorisation can be edited on Overview; a **closed** or **archived** project
+cannot launch scans.
+
+### Pentest: scans, assets and findings
+
+![Scans tab](screenshots/ws-pentest-scans.png)
+
+| Profile | Intensity | Command (as your user) |
+|---|---|---|
+| Host discovery | safe | `nmap -sn` |
+| Top 1000 TCP ports + service versions | active | `nmap -sT -sV --version-light --top-ports 1000` |
+| All 65535 TCP ports | active | `nmap -sT -p-` |
+| Default safe NSE scripts | active | `nmap -sT -sV --script "default and safe"` |
+| Nuclei templates without DoS, fuzzing or intrusive checks | active | `nuclei -exclude-tags dos,fuzz,intrusive -no-interactsh -rate-limit 50` |
+| Web technology fingerprint | safe | `whatweb -a 1` |
+
+Before a scan starts, NEXORIS checks every target against the scope: a CIDR must lie entirely inside
+one in-scope range, and excluded addresses inside it are passed to nmap with `--exclude`. A host name
+whose DNS answer falls in an exclusion is refused. Pentest and Red Team projects also need an
+authorisation reference and must be inside the engagement window, and a Red Team project needs valid
+Rules of Engagement. The confirmation dialog shows the exact command; the launch, or the refusal, is
+logged.
+
+Scans run as your user, without root: nmap uses TCP connect scans, so SYN, UDP and OS-detection scans
+are not offered. When a scan ends, its output is hashed and kept as evidence, and hosts, open ports and
+nuclei results are imported into **Assets** and **Findings**. **Import scan results** on Assets accepts
+Nmap XML, nuclei JSONL and WhatWeb JSON produced elsewhere; out-of-scope hosts are skipped.
+
+![Findings tab](screenshots/ws-pentest-findings.png)
+
+A finding has a title, severity, status (open, confirmed, remediated, accepted, false positive),
+affected asset, CVSS 3.1 vector (the base score is computed as you type, following the FIRST
+specification), ATT&CK technique IDs, description, impact, remediation and references. **Attach
+evidence** links a file to it.
+
+### Red Team: Rules of Engagement and campaigns
+
+![Campaigns tab](screenshots/ws-redteam-campaigns.png)
+
+- **Rules of Engagement**: record the signed document (it is hashed and kept as evidence), its validity
+  dates, the emergency contact and restrictions. Without RoE valid today, NEXORIS refuses scans,
+  Atomic execution plans and Caldera imports for the engagement.
+- **Campaigns**: browse MITRE ATT&CK Enterprise 20.1 offline (bundled), search by ID or name, filter by
+  tactic, and add techniques to the campaign, optionally against a target host, which must be in scope.
+  Record each outcome (planned, executed, detected, prevented, skipped) and notes; the coverage line
+  shows the detection rate of executed techniques.
+- **Atomic Red Team**: with Atomic Red Team installed (Tool Manager), selecting a technique lists its
+  atomic tests. Tick the tests to run, then **Export Atomic plan** writes an Invoke-AtomicRedTeam
+  PowerShell script (prerequisites, tests, cleanup) as evidence. NEXORIS never runs it.
+- **MITRE Caldera**: **Import from Caldera** asks for the server URL and API key, lists operations and
+  imports an operation's links as executed (or skipped) techniques. Only `http://` on the local machine
+  or `https://` to an in-scope host is accepted. The key is stored in `~/.config/nexoris/caldera.json`
+  (mode 0600).
+- **Export Navigator layer** writes an ATT&CK Navigator layer coloured by outcome.
+
+### DFIR: evidence, custody, analysis and timeline
+
+![Evidence and custody](screenshots/ws-dfir-evidence.png)
+
+**Add evidence** hashes the item (SHA-256), keeps a read-only copy in the case folder (untick *Keep a
+read-only copy* for large images, which are then hashed in place), and opens a chain of custody with an
+*acquired* event. Each custody event is hash-linked to the previous one; **Verify all** re-hashes every
+item and checks every chain.
+
+| Analysis | Tool and options |
+|---|---|
+| Partition table | `mmls` |
+| File system details | `fsstat -o <sector offset>` |
+| File system timeline | `fls -r -m / -o <offset>` then `mactime -b … -d -y -z UTC` |
+| Memory analysis | Volatility 3 (`vol -q -r json -f`), plugins from a fixed list: windows.info, pslist, pstree, cmdline, netscan, malfind; linux.pslist, linux.bash; banners |
+| Metadata | `exiftool -json -n` |
+
+Analyses run as your user on the stored copy, which is re-hashed first. Each output becomes an
+evidence item, and the source item gets an *analyzed* custody event with the exact command and the
+output's hash. The file-system timeline is loaded into **Timeline**; **Import timeline CSV** also reads
+Sleuth Kit `mactime -d -y` CSV, Plaso dynamic CSV and l2tcsv.
+
+![Timeline](screenshots/ws-dfir-timeline.png)
+
+### OSINT: passive collection
+
+![Collection](screenshots/ws-osint-collection.png)
+
+For a domain in the investigation's scope: **DNS records** (A, AAAA, MX, NS, TXT, SOA, CAA from public
+DNS), **Certificate transparency** (crt.sh) and **Subdomains** (subfinder's passive sources, if
+installed). Results outside the scope are flagged and not investigated further. **Add in-scope
+hostnames to assets** carries discoveries forward; **Export JSON + CSV** writes both files as evidence.
+
+### Reports
+
+**Generate PDF report** assembles the project: authorisation, scope, Rules of Engagement, testing
+activity, assets and services, findings, campaigns, collected OSINT, timeline (first 300 events),
+evidence register (every item re-hashed while the report is built), chains of custody (DFIR) and the
+activity log. The PDF is written to the project's `reports/` folder (mode 0600), hashed and recorded
+as evidence. Hashes and identifiers can be copied out of the PDF exactly.
 
 ## Learning Center
 
 ![Learning Center](screenshots/learn.png)
 
-Methodologies (OWASP WSTG, ASVS, NIST SP 800-115, PTES), adversary knowledge (MITRE ATT&CK, D3FEND,
-CISA KEV), incident response references (NIST SP 800-61r3, 800-86) and the official documentation of
-every catalog tool.
+- **Guides**: authorisation and scope, and the Pentest, Red Team, DFIR and OSINT workflows.
+- **Exercises** against local targets only: scan a service on 127.0.0.1, plan a detection exercise
+  with ATT&CK, examine a disk image with a deleted file (built with a few commands, no root), and map
+  the public DNS of a domain you own.
+- **Reference**: the MITRE ATT&CK knowledge base (offline: techniques, sub-techniques, platforms,
+  mitigations), the OWASP Top 10 (2021), methodologies and standards (OWASP WSTG, ASVS, NIST SP 800-115,
+  PTES, NIST SP 800-61r3, 800-86, D3FEND, CISA KEV) and the official documentation of every catalog
+  tool.
 
 ## Where data lives
 
 | Data | Location |
 |---|---|
 | Projects, scope, findings, evidence index, activity log | `~/.local/share/nexoris/nexoris.db` (mode 0600) |
+| Per-project files: scan outputs, evidence copies, analysis outputs, exports, reports | `~/.local/share/nexoris/projects/<project UUID>/` (mode 0700) |
+| Caldera connection | `~/.config/nexoris/caldera.json` (mode 0600) |
 | Per-user git tools | `~/.local/share/nexoris/tools/` |
 | Terminal session recordings (`nxrecord`) | `~/.local/share/nexoris/recordings/` (+ `.sha256`) |
 | System tool catalog (read-only) | `/usr/share/nexoris/catalog/` |
