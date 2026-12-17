@@ -12,7 +12,11 @@ if [ ! -d /sys/firmware/efi/efivars ]; then
     echo "BIOS install: no EFI fallback path to set up"
     exit 0
 fi
-CHROOT=$(findmnt -rn -o TARGET | grep -m1 '^/tmp/calamares-root-[^/]*$' || true)
+# Calamares mounts the target at a "calamares-root-XXXX" directory under a temp
+# base that varies by version (/tmp/calamares-root-XXXX on older builds,
+# /tmp/user/0/calamares-root-XXXX on current Trixie). Match it wherever it is;
+# anchoring to end-of-line excludes nested mounts like .../calamares-root-XXXX/boot/efi.
+CHROOT=$(findmnt -rn -o TARGET | grep -m1 '/calamares-root-[^/]*$' || true)
 if [ -z "$CHROOT" ]; then
     echo "nexoris-efi-fallback: installation target not mounted" >&2
     exit 1

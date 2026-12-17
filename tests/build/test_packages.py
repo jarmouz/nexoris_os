@@ -314,6 +314,23 @@ def test_installer_sets_up_shim_fallback_after_bootloader(installer_root, debs):
     assert "force_efi_extra_removable boolean true" in script
 
 
+def test_efi_fallback_matches_calamares_target_mount_paths(tmp_path):
+    """The fallback script must find the target at whatever path Calamares mounts it:
+    /tmp/calamares-root-XXXX (older) or /tmp/user/0/calamares-root-XXXX (current Trixie),
+    and must NOT match nested mounts like .../calamares-root-XXXX/boot/efi."""
+    import re
+    script = (REPO / "config/installer/bin/nexoris-efi-fallback").read_text()
+    m = re.search(r"grep -m1 '([^']+)'", script)
+    assert m, "expected a grep pattern selecting the calamares-root mount"
+    pattern = m.group(1)
+    rx = re.compile(pattern)
+    for path in ("/tmp/calamares-root-ab12cd34", "/tmp/user/0/calamares-root-pe4b5w3n"):
+        assert rx.search(path), f"pattern {pattern!r} should match target mount {path}"
+    for nested in ("/tmp/user/0/calamares-root-pe4b5w3n/boot/efi",
+                   "/tmp/user/0/calamares-root-pe4b5w3n/boot"):
+        assert not rx.search(nested), f"pattern {pattern!r} should not match nested mount {nested}"
+
+
 def test_installer_live_session_never_locks(debs, tmp_path):
     """The live-config component writes no-lock/no-blank settings before the session starts.
 
