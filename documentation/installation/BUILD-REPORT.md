@@ -52,6 +52,10 @@ JPEG with EXIF data (camera make, model and date extracted; *analyzed* custody e
 intact). Learning Center exercise 3's shell commands were run verbatim as an unprivileged user: `mmls`
 finds the partition at sector 2048 and `fls` lists `exfil.zip` as deleted.
 
+**crt.sh (live)**: once the host was allowed, the CT collector ran against the real service for
+`example.com`: 88 results (certificates and 7 host names, among them `www`, `dev`, `m`, `products` and
+`support.example.com`), all flagged in scope.
+
 **MITRE Caldera 5.4.0** (from its official repository, run locally): health check, operation list, a
 wrong API key ("Caldera refused the API key") and an unknown operation were checked with the NEXORIS
 client. No agent was run, so operation import is tested with data in Caldera's link format only (W2).
@@ -73,7 +77,7 @@ client. No agent was run, so operation import is tested with data in Caldera's l
 
 ## Not tested in this milestone
 
-crt.sh itself (network refused here, W1), nuclei, subfinder and Volatility 3 against real data (W3),
+nuclei, subfinder and Volatility 3 against real data (W3),
 running an Atomic plan (W4), and the workspaces inside a booted NEXORIS image (W9).
 
 # Milestone 3 — branding finished, toolkit installers and update tracking

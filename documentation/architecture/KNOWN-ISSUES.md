@@ -40,7 +40,7 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 
 | # | Issue | Status |
 |---|---|---|
-| W1 | Certificate-transparency collection has not reached crt.sh: this build machine's network refuses the host. It is tested against a local server answering in crt.sh's JSON format | test on an unrestricted network before release |
+| W1 | ~~Certificate-transparency collection not tested against crt.sh~~ | **resolved**: run against the live crt.sh for `example.com` (88 results: certificates and 7 host names, all in scope; the wildcard name is not promoted to an asset) |
 | W2 | The Caldera integration was checked against a real Caldera 5.4.0 server for the read-only calls only (health, operation list, wrong-key refusal, unknown operation). Importing an operation's links is tested with data in Caldera's link format; no Caldera agent was run, so no real operation has been imported | test in the isolated lab (Phase 7) |
 | W3 | Not run against the real tools here: nuclei, subfinder (GitHub downloads are refused by this build machine's proxy) and Volatility 3 (not packaged in Debian 13; no memory image available). Their command lines are unit-tested and their output parsers use the formats from the tools' documentation and source | test with the tools installed |
 | W4 | Atomic Red Team execution plans are generated and checked, never executed, by design: the operator runs them on authorised hosts. The plan has not been run through PowerShell's Invoke-AtomicRedTeam here | test in the lab (Phase 7) |
