@@ -1,0 +1,4 @@
+NEXORIS lab attack box -- isolated lab network, no internet.
+Domain controller: dc (dc.nexlab.local), realm NEXLAB.LOCAL, domain NEXLAB.
+Tools: nmap, impacket-* (GetUserSPNs, GetNPUsers, secretsdump ...), ldapsearch,
+smbclient, kinit/klist, dig, nc, john. Start with: nmap -sV dc

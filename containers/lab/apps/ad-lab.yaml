@@ -1,0 +1,40 @@
+id: ad-lab
+name: Active Directory training lab
+category: active-directory
+version: "Samba 4.22 (Debian 13)"
+upstream: https://wiki.samba.org/index.php/Setting_up_Samba_as_an_Active_Directory_Domain_Controller
+licence: GPL-3.0-or-later
+description: >
+  A small Windows-compatible domain, NEXLAB.LOCAL, served by a Samba 4 Active Directory domain
+  controller, plus an attack box on the same isolated network with nmap, Impacket, ldapsearch,
+  smbclient, Kerberos tools and John the Ripper. Practise LDAP and SMB enumeration, password
+  spraying, Kerberoasting and AS-REP roasting without touching a real domain. Both images are built
+  locally from Debian 13 packages the first time you deploy (needs the Debian mirrors, about 5 min).
+warning: >
+  Deliberately weak: guessable passwords, a Kerberoastable service account, an account that does
+  not require Kerberos pre-authentication and a helpdesk account in Domain Admins. It runs only on
+  the isolated lab network. Never join a real computer to this domain.
+credentials: >
+  Domain NEXLAB (realm NEXLAB.LOCAL), DC host name "dc". The administrator password is
+  Nexlab-Admin-2026! — the exercises are about finding the weak accounts yourself.
+  Open the attack box with: nexoris-lab shell ad-lab
+exercises:
+  - "Enumerate the domain anonymously and with a found account: ldapsearch -x -H ldap://dc -b dc=nexlab,dc=local"
+  - "Kerberoast the SQL service account: impacket-GetUserSPNs -request -dc-ip dc nexlab.local/j.doe:<password>"
+  - "AS-REP roast without a password: impacket-GetNPUsers -no-pass -usersfile users.txt -dc-ip dc nexlab.local/"
+  - "Crack the hashes with john and find which account is a Domain Admin."
+start_timeout: 300
+shell: attack
+services:
+  - name: dc
+    build: build/samba-ad
+    image: localhost/nexoris-lab/samba-ad:4.22-1
+    volumes:
+      data: /var/lib/samba
+      conf: /etc/samba
+    health: {exec: [ldbsearch, -H, "ldap://127.0.0.1", -s, base, -b, "", defaultNamingContext]}
+    memory: 768m
+  - name: attack
+    build: build/attackbox
+    image: localhost/nexoris-lab/attackbox:1
+    memory: 512m

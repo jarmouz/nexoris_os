@@ -1,0 +1,30 @@
+id: webgoat
+name: OWASP WebGoat
+category: web
+version: "2026 (index digest below)"
+upstream: https://owasp.org/www-project-webgoat/
+licence: GPL-2.0-or-later
+description: >
+  A Java web application with guided lessons: each lesson explains a vulnerability (SQL injection,
+  XXE, JWT, insecure deserialisation, path traversal, SSRF, …) and asks you to exploit it. WebWolf,
+  started alongside, is a small attacker-side helper (file hosting, mailbox, request landing page).
+warning: >
+  Deliberately vulnerable. WebGoat's lessons make the server run code you send it. It runs on the
+  isolated lab network and is reachable only from this computer (127.0.0.1).
+credentials: >
+  Register a user on the login page (user name 6–45 characters, password 6–10 characters). WebWolf uses the same account.
+exercises:
+  - Complete "SQL Injection (intro)" and "SQL Injection (advanced)".
+  - Use WebWolf to receive the e-mail of the "Password reset" lesson.
+start_timeout: 300
+services:
+  - name: app
+    # multi-architecture index digest of webgoat/webgoat (2026 release)
+    image: docker.io/webgoat/webgoat@sha256:95c23e70502d0e0e11a826a73889e2ca93f965171202c17c0c59353ba67be86a
+    env:
+      TZ: UTC
+    ports:
+      - {name: WebGoat, container: 8080, host: 8080, http: /WebGoat}
+      - {name: WebWolf, container: 9090, host: 9090, http: /WebWolf}
+    health: {http: /WebGoat/login}
+    memory: 1536m

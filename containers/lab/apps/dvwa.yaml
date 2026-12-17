@@ -1,0 +1,41 @@
+id: dvwa
+name: Damn Vulnerable Web Application (DVWA)
+category: web
+version: "latest image (index digest below)"
+upstream: https://github.com/digininja/DVWA
+licence: GPL-3.0-or-later
+description: >
+  A PHP/MariaDB application with classic web vulnerabilities (brute force, command injection, CSRF,
+  file inclusion, file upload, SQL injection, blind SQL injection, XSS, CSP bypass, …) at four
+  security levels, from "low" to "impossible", so you can compare vulnerable and fixed code.
+warning: >
+  Deliberately vulnerable, including command injection: anyone who reaches it can run commands in
+  its container. It runs on the isolated lab network and is reachable only from this computer.
+credentials: >
+  Log in as admin / password, then open "Setup / Reset DB" and click "Create / Reset Database".
+  Set the difficulty under "DVWA Security".
+exercises:
+  - At security level "low", exploit the command injection page.
+  - Compare the "low" and "impossible" source of the SQL injection page ("View Source").
+start_timeout: 240
+services:
+  - name: db
+    # multi-architecture index digest of mariadb 10.11 (as in DVWA's own compose file: MariaDB 10)
+    image: docker.io/library/mariadb@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
+    env:
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
+    volumes:
+      data: /var/lib/mysql
+    memory: 512m
+  - name: app
+    # multi-architecture index digest of ghcr.io/digininja/dvwa:latest (the project's official image)
+    image: ghcr.io/digininja/dvwa@sha256:563ed76f172b2199824bf02a091c22187f9b3771ad022a887979e0bf34ed9d1d
+    env:
+      DB_SERVER: db
+    ports:
+      - {name: web, container: 80, host: 4280, http: /}
+    health: {http: /login.php}
+    memory: 512m

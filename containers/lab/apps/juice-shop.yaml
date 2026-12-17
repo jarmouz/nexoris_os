@@ -1,0 +1,33 @@
+id: juice-shop
+name: OWASP Juice Shop
+category: web
+version: "20.5.0"
+upstream: https://owasp.org/www-project-juice-shop/
+licence: MIT
+description: >
+  A modern single-page web shop (Node.js, Angular) with more than 100 hacking challenges covering the
+  OWASP Top 10 and beyond: injection, broken authentication, XSS, broken access control, insecure
+  deserialisation and more. A built-in score board tracks solved challenges.
+warning: >
+  Deliberately vulnerable. It runs on the isolated lab network and is reachable only from this
+  computer (127.0.0.1). Never expose it to a network.
+credentials: >
+  Register your own account, or find the administrator's credentials as one of the challenges.
+  The score board is one of the first challenges to find.
+exercises:
+  - Find the hidden score board.
+  - Log in as the administrator with SQL injection in the login form.
+  - Run the Pentest workspace's "Web technology fingerprint" and "Nuclei" profiles against http://127.0.0.1:3000/.
+start_timeout: 240
+snapshots: false
+snapshot_note: >
+  Juice Shop rebuilds its database every time it starts, so a snapshot could not keep your progress.
+  Use the "continue code" on its score board to carry solved challenges over a reset instead.
+services:
+  - name: app
+    # multi-architecture index digest of bkimminich/juice-shop 20.5.0
+    image: docker.io/bkimminich/juice-shop@sha256:4ad6595d7d2163136f8e54aaf6a38dea37aa1d470f46cd4da1160e659f6ccccd
+    ports:
+      - {name: web, container: 3000, host: 3000, http: /}
+    health: {http: /rest/admin/application-version}
+    memory: 1g

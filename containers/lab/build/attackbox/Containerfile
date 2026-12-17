@@ -1,0 +1,15 @@
+# NEXORIS lab: attacker toolbox that sits on the isolated lab network, next to the
+# training domain controller. Only Debian packages; no network access beyond the lab.
+FROM docker.io/library/debian:trixie-slim@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends nmap python3-impacket ldap-utils smbclient krb5-user \
+      bind9-dnsutils netcat-openbsd john iproute2 less vim-tiny ca-certificates \
+ && apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY krb5.conf /etc/krb5.conf
+COPY motd /etc/motd
+RUN useradd -m -s /bin/bash trainee && echo 'cat /etc/motd' >> /home/trainee/.bashrc
+USER trainee
+WORKDIR /home/trainee
+LABEL org.nexoris.lab.build="attackbox" org.opencontainers.image.title="NEXORIS lab attack box"
+CMD ["sleep", "infinity"]
