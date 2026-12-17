@@ -100,3 +100,17 @@ NEXORIS_ATOMICS_DIR=~/atomic-red-team/atomics python3 -I scripts/validation/e2e_
 Everything stays on the machine: the scan target is a throw-away web service on 127.0.0.1, the DNS
 zone is served from 127.0.0.1 and the disk image is built on the spot. The script prints one line per
 check and exits non-zero at the first failure.
+
+## Isolated-lab end-to-end check
+
+On a NEXORIS system, or a Debian 13 system with Podman (rootless) and `nmap`, as an ordinary user:
+
+```sh
+python3 -I scripts/validation/e2e_lab.py --app webgoat
+```
+
+It deploys the lab, checks its health and runs the isolation self-test, creates a scope-enforced
+Pentest practice project, scans the lab's loopback port through the workspace and imports the
+results, then resets and removes the lab. The first run pulls the image. It prints PASS/FAIL per
+check and exits non-zero on any failure. The bundled labs are `juice-shop`, `webgoat`, `dvwa` and
+`ad-lab`; `nexoris-lab list` shows them and their state.

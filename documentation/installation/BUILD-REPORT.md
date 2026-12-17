@@ -4,6 +4,43 @@ Every result in these reports comes from a command that ran; nothing is extrapol
 commands in [BUILDING.md](BUILDING.md) to reproduce them. Host for all milestones: Ubuntu 24.04
 container, 4 vCPU, 15 GiB RAM, **no KVM** (QEMU TCG emulation, 10–30× slower than KVM).
 
+# Milestone 5 — isolated lab
+
+Date: 2026-12-17 · Component: `nexoris-control-center` 0.1.0 · ISO images: not rebuilt (ship the
+engine and Lab page from the next build).
+
+## What was built
+
+| Area | Implementation |
+|---|---|
+| Engine (`nexoris_cc/lab.py`) | Deploy / start / stop / reset / snapshot / restore of lab apps on a rootless Podman (or Docker) network. Network `nexoris-lab` is created **`--internal`** (bridge `nxlab0`, no route out); every published port is bound to `127.0.0.1`; images are pinned by digest; built images are tagged `localhost/nexoris-lab/*`. Commands are argv lists only — the sole user input on a command line is a snapshot name, validated against a strict pattern |
+| Isolation self-test | `verify_isolation()` checks the network is internal, the bridge is `nxlab0` and all published ports are loopback-only, then runs a throw-away probe container that confirms no host reachability, no IPv4/IPv6 egress, no outside DNS and no default route |
+| Lab apps | OWASP Juice Shop, OWASP WebGoat (+ WebWolf), DVWA (+ MariaDB), and an Active Directory training domain: a Samba 4 DC (`NEXLAB.LOCAL`, weak accounts — Kerberoastable SPN, AS-REP-roastable user, helpdesk in Domain Admins) plus an attack box (nmap, Impacket, ldap/smb/kerberos tools, John) on the lab network |
+| VM lab | `nexoris-lab-vm` (`scripts/lab/metasploitable.py`): download + SHA-256 verify + unpack Metasploitable 2, then boot under QEMU with `restrict=on` user networking and every service forwarded to `127.0.0.1` only |
+| Control Center | Isolated Lab page: deploy/start/stop/reset, snapshot/restore, open-in-browser and isolation self-test, in a worker thread; per-app warning, access notes, URLs and exercises; "Create practice project" button makes a Pentest project scoped to 127.0.0.1 |
+| CLI | `nexoris-lab` (list/status/up/start/stop/reset/rm/urls/shell/verify/snapshot/snapshots/restore/rmsnapshot) with a confirmation prompt for the vulnerable targets |
+| Packaging | Lab definitions and container build contexts installed under `/usr/share/nexoris/lab`; `nexoris-lab` and `nexoris-lab-vm` wrappers; lab nav icon; `Suggests: qemu-system-x86, docker.io` |
+
+## Tests (executed)
+
+| Suite | Where | Result |
+|---|---|---|
+| Whole repository (`python3 -m pytest`) | build host: Ubuntu 24.04, Python 3.13 | **233 passed**, 1 deselected (no sshd) |
+| Whole repository | Debian 13, PySide6 6.8.2 (the version NEXORIS ships) | **233 passed**, 1 deselected |
+| Lab engine + CLI unit tests (fake runner) | build host | 21 passed (loopback binding, internal network, digest pinning, snapshot/definition validation) |
+| Metasploitable launcher argv | build host | 4 passed (restrict=on, loopback hostfwd, KVM flag, pinned checksum) |
+| **Lab end-to-end** (`e2e_lab.py`, WebGoat) | Debian 13, rootless Podman 5.4.2 | **14/14 passed** — deploy + health, 8-point isolation self-test, scope allow/deny, workspace nmap scan + import, reset + health. Output: [m5-e2e-lab.txt](m5-e2e-lab.txt) |
+| AD training lab | Debian 13, rootless Podman | DC provisions `NEXLAB.LOCAL` and serves LDAP; attack box resolves `dc` and queries the directory on the internal network; egress blocked, no default route |
+| Metasploitable 2 VM | QEMU TCG (no KVM) | Booted; FTP (vsFTPd 2.3.4), SSH (OpenSSH 4.7p1), MySQL (5.0.51a), Telnet, HTTP answered on `127.0.0.1` only; no non-loopback forwards. Output: [m5-metasploitable-test.txt](m5-metasploitable-test.txt) |
+
+Rendered Lab page: [`../user-guide/screenshots/lab.png`](../user-guide/screenshots/lab.png).
+
+## Bugs found and fixed during Milestone 5
+
+- **Samba DC crashed while provisioning under rootless Podman** — the default ID range (3,000,000+) is outside the 65,536 IDs a rootless container maps, so setting the SYSVOL ACLs failed. Fixed by moving Samba's ID range into the mapped range and keeping the NT ACLs in a tdb (`xattr_tdb`), both inside the container image.
+- **QEMU host-forward rules were malformed** — the host/guest separator is a hyphen, not a colon; the VM would not start until fixed (now covered by a unit test).
+- **A deferred dashboard refresh could crash on shutdown** with "Cannot operate on a closed database"; the activity log now degrades gracefully when the database is closed.
+
 # Milestone 4 — workspaces
 
 Date: 2026-12-17 · Component: `nexoris-control-center` 0.1.0 · ISO images: not rebuilt (see W9 in

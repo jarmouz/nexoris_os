@@ -203,6 +203,33 @@ as evidence. Hashes and identifiers can be copied out of the PDF exactly.
   PTES, NIST SP 800-61r3, 800-86, D3FEND, CISA KEV) and the official documentation of every catalog
   tool.
 
+## Isolated Lab
+
+![Isolated Lab](screenshots/lab.png)
+
+Disposable, deliberately vulnerable targets for practice — isolated by construction, never reachable
+from the network. See [LAB-NETWORKING.md](LAB-NETWORKING.md) for the isolation model in full.
+
+- **Container labs** (rootless Podman by default; Docker supported): **OWASP Juice Shop**,
+  **OWASP WebGoat** (+ WebWolf), **DVWA** (+ MariaDB), and an **Active Directory training domain**
+  (`NEXLAB.LOCAL`) — a Samba 4 domain controller with weak accounts plus an attack box
+  (nmap, Impacket, ldap/smb/kerberos tools, John). Images are pinned by digest; the first deploy
+  pulls or builds them.
+- **Deploy / Start / Stop / Reset**: deploy pulls images and starts the lab; reset wipes its data and
+  recreates it from the pinned images. Each vulnerable target asks for confirmation first.
+- **Snapshot / Restore**: save and restore a lab's state (committed images + exported volumes, hashed).
+  Not available for Juice Shop, which rebuilds its database at every start.
+- **Open in browser / URLs**: the web labs are served on `127.0.0.1` only.
+- **Verify isolation**: checks the lab network is internal (bridge `nxlab0`, no route out), that every
+  published port is bound to `127.0.0.1`, and — from a throw-away probe container — that there is no
+  host reachability, no internet egress, no outside DNS and no default route.
+- **Create practice project**: makes a Pentest project scoped to `127.0.0.1`, so the workspace's
+  scope check lets you scan the lab and nothing else.
+- **Terminal**: `nexoris-lab` controls the same labs from the shell (`nexoris-lab up webgoat`,
+  `nexoris-lab verify`, `nexoris-lab shell ad-lab`, …).
+- **VM lab**: `nexoris-lab-vm fetch && nexoris-lab-vm run` downloads, verifies and boots
+  **Metasploitable 2** under QEMU with restricted networking (services forwarded to `127.0.0.1` only).
+
 ## Where data lives
 
 | Data | Location |
@@ -211,6 +238,8 @@ as evidence. Hashes and identifiers can be copied out of the PDF exactly.
 | Per-project files: scan outputs, evidence copies, analysis outputs, exports, reports | `~/.local/share/nexoris/projects/<project UUID>/` (mode 0700) |
 | Caldera connection | `~/.config/nexoris/caldera.json` (mode 0600) |
 | Per-user git tools | `~/.local/share/nexoris/tools/` |
+| Lab snapshots | `~/.local/share/nexoris/lab/snapshots/<app>/<name>/` (mode 0700) |
+| Metasploitable VM | `~/.local/share/nexoris/lab/vm/metasploitable2/` |
 | Terminal session recordings (`nxrecord`) | `~/.local/share/nexoris/recordings/` (+ `.sha256`) |
 | System tool catalog (read-only) | `/usr/share/nexoris/catalog/` |
 | Helper audit trail | system journal: `journalctl -t nexoris-helper` |

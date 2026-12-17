@@ -28,7 +28,7 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | C1 | Firewall card shows service state only; reading the ruleset needs the helper (`firewall-status`) and is not wired to the UI | Phase 8 |
 | C2 | "Updates" counts upgrades known to the *cached* APT index; it does not refresh the index (that needs root) | by design; refresh button via helper in Phase 4 |
 | C3 | ~~`release` tools are manual~~ Trivy, Grype and Sliver install through the verified release installer (Milestone 3). Autopsy and Velociraptor still show instructions (no verifiable recipe: Velociraptor's signing key is not published where the project can pin it; Autopsy needs a Java/Sleuth Kit setup). Trivy and Grype are verified by checksum file only: their cosign signatures are not checked (cosign is not in Debian 13) | partly resolved |
-| C4 | Multi-container services (Greenbone, BloodHound CE, Caldera, Timesketch) cannot be deployed from the UI | Phase 7 Lab/Service manager |
+| C4 | ~~Multi-container services cannot be deployed from the UI~~ | **partly resolved in Milestone 5**: the Isolated Lab page deploys the bundled labs (Juice Shop, WebGoat, DVWA+MariaDB, the Samba AD domain + attack box). Greenbone, BloodHound CE, Caldera and Timesketch are not yet packaged as lab apps |
 | C5 | ~~Workspaces implement projects and scope only~~ | **resolved in Milestone 4**: scans, assets, findings, evidence and custody, campaigns, DFIR analysis and timeline, OSINT collection, PDF reports |
 | C6 | Install/remove of pipx/go/cargo/git tools runs as the user without a sandbox beyond the per-user venv/dir | Phase 8: AppArmor/bubblewrap confinement |
 | C7 | No AppArmor profile for `nexoris-helper` or the Control Center yet | Phase 8 |
@@ -49,6 +49,19 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | W7 | PDF reports include the first 300 timeline events; the full timeline stays in the case database | by design; CSV timeline export planned |
 | W8 | Report text is rendered without kerning (needed so "fi" and similar pairs copy out of the PDF as separate letters with PySide6 6.8) | cosmetic |
 | W9 | The ISO images were not rebuilt in Milestone 4. The new Control Center package was built, installed in a Debian 13 system and tested there (unit and GUI suites, end-to-end script as an unprivileged user), but not inside a booted NEXORIS image | included in the next ISO build |
+
+## Isolated lab (Milestone 5)
+
+| # | Issue | Status |
+|---|---|---|
+| L1 | The isolation self-test's **egress and DNS** checks could only be shown to *fail closed* on the build machine, because that machine has no direct internet (all traffic goes through a proxy). The strongly verified checks are: the network is internal, the bridge is `nxlab0`, published ports are loopback-only, the lab cannot reach the host's LAN address (demonstrated with a control experiment on a normal network), and there is no default route | run the egress/DNS checks on a host with direct internet before release |
+| L2 | Lab images and the Metasploitable archive are **pulled/downloaded at first use** from Docker Hub, GHCR and SourceForge; they are pinned by digest / SHA-256 but are not mirrored by NEXORIS | a signed NEXORIS mirror is a Phase 9 (repository) task; Docker Hub's unauthenticated pull rate limit can delay first deployment |
+| L3 | Snapshots are **disabled for Juice Shop** because it rebuilds its database at every start; use its score-board "continue code" to carry progress across a reset | by design (documented in the app's note) |
+| L4 | The AD lab and the Metasploitable VM were verified under **rootless Podman** and **QEMU TCG** respectively on the build host, not inside a booted NEXORIS image, and not under KVM | ISO rebuild + a KVM host before release |
+| L5 | Running the labs needs an engine (Podman, installed by default via `50-containers.list.chroot`) and, for the VM lab, `qemu-system-x86` and ~3 GB of disk for Metasploitable | documented; the Lab page disables its controls and points to the Tool Manager when no engine is present |
+| L6 | The AD lab's weak accounts and the Metasploitable services are **deliberately vulnerable**; the lab confines them to the internal network and loopback, but the user must not bridge them onto a real network | enforced by construction (no bridged/host-only option); warned in the UI and `LAB-NETWORKING.md` |
+
+Test-machine-only settings used to exercise rootless Podman on the CI host (not part of NEXORIS, which uses cgroup v2): `/dev/net/tun` set to its Debian-default `0666`, and the test user's `containers.conf` set to `cgroupfs` + `runc` because the host runs hybrid cgroups.
 
 ## Build
 

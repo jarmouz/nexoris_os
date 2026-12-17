@@ -5,9 +5,10 @@
 **Master the Cyber Domain.** A Debian 13–based operating system for penetration testing, red teaming,
 DFIR, OSINT and security research, with a native control plane and a security-first default install.
 
-> Status: **Milestones 1–4 implemented**: bootable and installable Core and Offensive ISOs, VM images,
-> NEXORIS branding, the Control Center with its tool manager and the four workspaces. The isolated lab,
-> full hardening and the release infrastructure are next. See
+> Status: **Milestones 1–5 implemented**: bootable and installable Core and Offensive ISOs, VM images,
+> NEXORIS branding, the Control Center with its tool manager, the four workspaces and the isolated lab
+> (Juice Shop, WebGoat, DVWA, an Active Directory training domain, and a Metasploitable VM, all network
+> isolated). Full hardening and the release infrastructure are next. See
 > [ARCHITECTURE.md](documentation/architecture/ARCHITECTURE.md) and the
 > [build report](documentation/installation/BUILD-REPORT.md) for what has been built and tested.
 
@@ -24,7 +25,8 @@ DFIR, OSINT and security research, with a native control plane and a security-fi
 | Debian packages (`nexoris-*`), reproducible | `scripts/packaging` | done |
 | live-build tree, ISO profiles (Core/Offensive/Professional), build + validation scripts | `build/live-build`, `scripts/build`, `scripts/validation` | done |
 | VM images (OVA, VDI) | `scripts/vm` | done (Milestone 2) |
-| Isolated lab · signed package repository and releases | — | Phases 7 and 9 |
+| Isolated lab (Podman/QEMU, network-isolated) | `containers/lab`, `scripts/lab` | done (Milestone 5) |
+| Signed package repository and releases | — | Phase 9 |
 
 ## Quick start (development)
 

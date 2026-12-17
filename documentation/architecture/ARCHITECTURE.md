@@ -167,7 +167,7 @@ Summary of what the verification against Debian 13 found:
 | Stale upstream | Kerbrute (no release since 2020), SpiderFoot (last release 2022), assetfinder, Foremost, hashdeep, crunch | flagged `maintenance: stale`; maintained alternatives noted |
 | Proprietary / restricted | Burp Suite Community (PortSwigger EULA), WPScan (non-commercial licence) | never redistributed; the user downloads and accepts the terms |
 | Needs hardware | Aircrack-ng (monitor-mode adapter, USB passthrough in VMs), hashcat (GPU; CPU-only PoCL inside VMs) | tier `hardware` |
-| Needs services | Greenbone (≈4 GB RAM, feed sync), BloodHound CE (Postgres + Neo4j), Caldera, Velociraptor, Timesketch (≥8 GB RAM) | tier `service`; deployed by the Lab/Service manager (Phase 7), bound to 127.0.0.1 |
+| Needs services | Greenbone (≈4 GB RAM, feed sync), BloodHound CE (Postgres + Neo4j), Caldera, Velociraptor, Timesketch (≥8 GB RAM) | tier `service`; the bundled labs (Juice Shop, WebGoat, DVWA, AD domain) ship in M5; these larger stacks are a later Lab/Service-manager addition, bound to 127.0.0.1 |
 
 ---
 
@@ -263,7 +263,7 @@ NEXORIS Control Center
 │   └── Timeline · Sleuth Kit / Volatility 3 / ExifTool launchers ..................... [M4 ✔]
 ├── OSINT ................ investigations · scope                                        [M1 ✔]
 │   └── DNS / CT / subfinder collectors · evidence export ............................. [M4 ✔]
-├── Lab .................. container lab, snapshots, reset ............................ [Phase 7]
+├── Lab .................. container lab, snapshots, reset, isolation self-test ...... [done, M5]
 ├── Learning Center ...... guides, exercises, offline ATT&CK KB, OWASP, references, tool docs [M4 ✔]
 └── Settings ............. updates policy, firewall exceptions, privacy .............. [Phase 8]
 ```
@@ -353,7 +353,7 @@ nexoris-os/
 │   ├── validation/              # validate-iso.sh, verify_debian_packages.py
 │   ├── installation/            # install-build-deps.sh
 │   └── docs/                    # gen_tool_matrix.py
-├── containers/lab/              # isolated lab definitions (Phase 7)
+├── containers/lab/              # isolated lab definitions + build contexts (M5)
 ├── documentation/               # architecture/, installation/, administration/, user-guide/
 ├── tests/                       # build/, security/ (repository-level checks)
 ├── README.md  LICENSE  CONTRIBUTING.md  pytest.ini
