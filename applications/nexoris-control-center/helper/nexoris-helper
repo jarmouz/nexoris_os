@@ -1,0 +1,172 @@
+#!/usr/bin/python3 -I
+"""nexoris-helper — the only privileged component of the NEXORIS Control Center.
+
+Invoked through pkexec (polkit action org.nexoris.helper.*). It accepts a small,
+fixed set of actions and re-validates every argument against the root-owned tool
+catalog; it never runs a shell and never accepts free-form commands.
+
+Actions:
+  apt-install PKG...     install catalog packages
+  apt-upgrade PKG...     upgrade catalog packages (install --only-upgrade)
+  apt-remove PKG...      remove catalog packages (refused if it would remove protected packages)
+  apt-refresh            apt-get update
+  firewall-status        print the active nftables ruleset
+  apparmor-status        print aa-status --json
+Options:
+  --dry-run              validate and print the command without executing it
+
+Every request (accepted or refused) is logged to the system journal with the
+calling user's UID (PKEXEC_UID).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+import syslog
+from pathlib import Path
+
+CATALOG_DIR = Path("/usr/share/nexoris/catalog")
+PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9+.\-]{1,100}$")
+MAX_PACKAGES = 32
+SAFE_ENV = {
+    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "DEBIAN_FRONTEND": "noninteractive",
+    "APT_LISTCHANGES_FRONTEND": "none",
+}
+# Packages the helper must never remove, whatever the catalog says.
+PROTECTED_EXACT = {
+    "apt", "dpkg", "sudo", "systemd", "systemd-sysv", "libc6", "python3", "openssl", "ca-certificates",
+    "polkitd", "pkexec", "nftables", "apparmor", "auditd", "sddm", "plasma-desktop", "plasma-workspace",
+    "network-manager", "grub-common", "cryptsetup", "base-files", "bash", "zsh", "coreutils",
+}
+PROTECTED_PREFIXES = ("nexoris-", "linux-image-", "grub-efi", "shim-", "plasma-", "kde-plasma")
+
+ACTIONS = ("apt-install", "apt-upgrade", "apt-remove", "apt-refresh", "firewall-status", "apparmor-status")
+EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_FAILED = 0, 64, 77, 1
+
+
+class Refused(Exception):
+    pass
+
+
+def log(message: str, priority: int = syslog.LOG_NOTICE) -> None:
+    caller = os.environ.get("PKEXEC_UID", str(os.getuid()))
+    syslog.openlog("nexoris-helper", syslog.LOG_PID, syslog.LOG_AUTHPRIV)
+    syslog.syslog(priority, f"uid={caller} {message}")
+
+
+def allowed_packages(catalog_dir: Path = CATALOG_DIR) -> frozenset[str]:
+    """Every Debian package named by the catalog (primary package plus dependencies)."""
+    import yaml  # system python3-yaml; isolated mode keeps user site-packages out
+
+    allowed: set[str] = set()
+    files = sorted(catalog_dir.glob("*.yaml"))
+    if not files:
+        raise Refused(f"tool catalog not found in {catalog_dir}")
+    for path in files:
+        st = path.stat()
+        if os.geteuid() == 0 and (st.st_uid != 0 or st.st_mode & 0o022):
+            raise Refused(f"catalog file {path} is not root-owned/read-only; refusing to trust it")
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for tool in data.get("tools", []):
+            inst = tool.get("install", {})
+            if inst.get("method") == "apt":
+                allowed.add(inst["package"])
+                allowed.update(tool.get("dependencies", []))
+    return frozenset(allowed)
+
+
+def validate_packages(packages: list[str], allowed: frozenset[str]) -> list[str]:
+    if not packages:
+        raise Refused("no packages given")
+    if len(packages) > MAX_PACKAGES:
+        raise Refused(f"too many packages (max {MAX_PACKAGES})")
+    for pkg in packages:
+        if not PACKAGE_RE.match(pkg):
+            raise Refused(f"invalid package name {pkg!r}")
+        if pkg not in allowed:
+            raise Refused(f"package {pkg!r} is not in the NEXORIS tool catalog")
+    return list(dict.fromkeys(packages))
+
+
+def is_protected(pkg: str) -> bool:
+    name = pkg.split(":")[0]
+    return name in PROTECTED_EXACT or name.startswith(PROTECTED_PREFIXES)
+
+
+def removal_plan(packages: list[str]) -> list[str]:
+    """Simulate the removal and return every package apt would remove."""
+    proc = subprocess.run(["apt-get", "-s", "remove", "--", *packages], capture_output=True, text=True,
+                          env=SAFE_ENV, timeout=120)
+    if proc.returncode != 0:
+        raise Refused(f"apt simulation failed: {proc.stderr.strip()[:300]}")
+    return [line.split()[1] for line in proc.stdout.splitlines() if line.startswith("Remv ")]
+
+
+def check_removal(packages: list[str], plan: list[str]) -> None:
+    blocked = sorted(p for p in plan if is_protected(p))
+    if blocked:
+        raise Refused(f"removing {', '.join(packages)} would also remove protected packages: {', '.join(blocked)}")
+    collateral = sorted(set(plan) - set(packages))
+    if len(collateral) > 25:
+        raise Refused(f"removal would take {len(collateral)} other packages with it; do it manually with apt")
+
+
+def build_argv(action: str, packages: list[str]) -> list[str]:
+    if action == "apt-install":
+        return ["apt-get", "install", "-y", "--", *packages]
+    if action == "apt-upgrade":
+        return ["apt-get", "install", "-y", "--only-upgrade", "--", *packages]
+    if action == "apt-remove":
+        return ["apt-get", "remove", "-y", "--", *packages]
+    if action == "apt-refresh":
+        return ["apt-get", "update"]
+    if action == "firewall-status":
+        return ["nft", "list", "ruleset"]
+    if action == "apparmor-status":
+        return ["aa-status", "--json"]
+    raise Refused(f"unknown action {action!r}")
+
+
+def main(argv: list[str], catalog_dir: Path = CATALOG_DIR) -> int:
+    dry_run = "--dry-run" in argv
+    args = [a for a in argv if a != "--dry-run"]
+    if not args or args[0] not in ACTIONS:
+        print(__doc__, file=sys.stderr)
+        return EXIT_USAGE
+    action, rest = args[0], args[1:]
+    try:
+        if action.startswith("apt-") and action != "apt-refresh":
+            packages = validate_packages(rest, allowed_packages(catalog_dir))
+        elif rest:
+            raise Refused(f"{action} takes no arguments")
+        else:
+            packages = []
+        if action == "apt-remove" and not dry_run:
+            check_removal(packages, removal_plan(packages))
+        cmd = build_argv(action, packages)
+    except Refused as exc:
+        log(f"REFUSED action={action} args={rest!r}: {exc}", syslog.LOG_WARNING)
+        print(f"nexoris-helper: refused: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    if dry_run:
+        print(" ".join(cmd))
+        return EXIT_OK
+    if os.geteuid() != 0:
+        print("nexoris-helper: must run as root (through pkexec)", file=sys.stderr)
+        return EXIT_REFUSED
+
+    log(f"START action={action} packages={packages}")
+    proc = subprocess.run(cmd, env=SAFE_ENV, stdin=subprocess.DEVNULL)
+    log(f"END action={action} packages={packages} exit={proc.returncode}",
+        syslog.LOG_NOTICE if proc.returncode == 0 else syslog.LOG_ERR)
+    return EXIT_OK if proc.returncode == 0 else EXIT_FAILED
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

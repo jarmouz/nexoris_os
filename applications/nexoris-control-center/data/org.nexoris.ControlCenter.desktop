@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORIS Control Center
+GenericName=Security Control Center
+Comment=System dashboard, security tool manager and assessment workspaces
+Exec=nexoris-control-center
+Icon=nexoris-control-center
+Terminal=false
+Categories=System;Security;Monitor;
+Keywords=security;pentest;dfir;osint;tools;dashboard;
+StartupNotify=true
+StartupWMClass=nexoris-control-center

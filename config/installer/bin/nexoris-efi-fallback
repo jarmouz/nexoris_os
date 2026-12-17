@@ -1,0 +1,26 @@
+#!/bin/sh
+# Calamares job (runs after "bootloader"): make the removable-media path
+# EFI/BOOT/BOOTX64.EFI boot through shim, so the installed system still boots
+# with Secure Boot when the firmware has no boot entry for it: a VM imported
+# from an OVA, a disk moved to another PC, or firmware that lost its NVRAM.
+# Calamares' own fallback copy puts the Debian-signed GRUB there, which only
+# shim can load under Secure Boot. Debian's grub-install --force-extra-removable
+# installs shim, GRUB and MokManager there instead, and the debconf answer keeps
+# it that way when grub-efi-amd64-signed is upgraded.
+set -eu
+if [ ! -d /sys/firmware/efi/efivars ]; then
+    echo "BIOS install: no EFI fallback path to set up"
+    exit 0
+fi
+CHROOT=$(findmnt -rn -o TARGET | grep -m1 '^/tmp/calamares-root-[^/]*$' || true)
+if [ -z "$CHROOT" ]; then
+    echo "nexoris-efi-fallback: installation target not mounted" >&2
+    exit 1
+fi
+echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" | chroot "$CHROOT" debconf-set-selections
+chroot "$CHROOT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
+    --uefi-secure-boot --force-extra-removable --no-nvram
+# The fallback loader must be shim itself (FAT is case-insensitive: EFI/boot == EFI/BOOT).
+cmp "$CHROOT/usr/lib/shim/shimx64.efi.signed" "$CHROOT/boot/efi/EFI/BOOT/BOOTX64.EFI"
+test -f "$CHROOT/boot/efi/EFI/BOOT/grubx64.efi"
+echo "EFI fallback path boots through shim"

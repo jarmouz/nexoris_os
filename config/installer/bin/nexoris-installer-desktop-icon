@@ -1,0 +1,12 @@
+#!/bin/sh
+# Put the "Install NEXORIS OS" launcher on the live session's desktop.
+# (Keeping the screen on and unlocked during installs is done at boot by the
+# live-config component /usr/lib/live/config/2100-nexoris-session: the screen
+# locker reads its settings before autostart entries run.)
+# Runs from /etc/xdg/autostart; does nothing outside a live session, and the
+# package is removed from installed systems, whose locking stays as configured.
+[ -d /run/live ] || exit 0
+DESKTOP=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+mkdir -p "$DESKTOP"
+cp /usr/share/applications/org.nexoris.Installer.desktop "$DESKTOP/"
+chmod +x "$DESKTOP/org.nexoris.Installer.desktop"

@@ -1,0 +1,6 @@
+# Guest integration. VirtualBox Guest Additions are not in Debian 13 main; the in-kernel
+# vboxguest/vboxsf/vboxvideo drivers plus VMSVGA cover display resize (see VM strategy).
+open-vm-tools
+open-vm-tools-desktop
+spice-vdagent
+qemu-guest-agent

@@ -1,0 +1,50 @@
+# Known issues and limitations
+
+Kept current with every milestone. "Planned" items have an owner phase in the roadmap.
+
+## Platform
+
+| # | Issue | Impact | Status |
+|---|---|---|---|
+| K1 | Debian 13 has no VirtualBox Guest Additions | no shared clipboard or drag-and-drop in VirtualBox; resize works with VMSVGA | documented workaround; optional GA install (Phase 9) |
+| K2 | Out-of-tree kernel modules (VirtualBox GA, some Wi-Fi/GPU drivers) need MOK signing under Secure Boot | modules do not load until enrolled | documented |
+| K3 | hashcat has no GPU inside VMware/VirtualBox | CPU-only cracking in VMs | inherent |
+| K4 | ~~Calamares uses `calamares-settings-debian`~~ | — | **resolved in Milestone 2**: `nexoris-installer` (own configuration and branding) |
+| K5 | ~~Plymouth uses a stock Debian theme~~ | — | **resolved in Milestone 2**: NEXORIS Plymouth theme |
+| K7 | ~~Boot menu entries keep live-build's generic labels~~ | — | **resolved in Milestone 2**: "NEXORIS OS Live" entries (binary hook, validator check) |
+| K8 | No installer entry in the boot menu: installation is started from the live desktop (Calamares) | users must boot the live system to install | by design (debian-installer is disabled); documented in INSTALLATION.md |
+| K9 | **AppArmor profiles are not loaded in the live session.** Debian's `apparmor.service` skips itself on the live overlay (`ConditionPathExists=!/run/live/overlay/work`); nftables and auditd do start | live session runs without AppArmor confinement; installed systems load profiles (verified by booting an installed system, Milestone 2) | open — Phase 8: evaluate loading profiles on overlayfs; never weaken this silently |
+| K10 | First login on an installed system opens KDE's Welcome Center (Konqi, KDE links) rather than a NEXORIS welcome | cosmetic; it names the OS correctly | Phase 3: NEXORIS first-run welcome in the Control Center |
+| K11 | SDDM uses the Breeze layout over the NEXORIS wallpaper (no NEXORIS login theme yet) | cosmetic | Phase 3 |
+| K12 | Installed APT sources (written by Debian's Calamares helper) enable `deb-src` lines and `trixie-backports` | larger index downloads; backports are not pinned higher, so nothing is pulled in by default | evaluate a NEXORIS `sources-final` step |
+| K13 | VM images use the published account `nexoris`/`nexoris`; SDDM cannot handle an expired password, so a password change is not forced | anyone who knows the default can log in until it is changed | documented in the OVA annotation, the VirtualBox script and INSTALLATION.md; first-run prompt planned (Phase 9) |
+| K14 | Installer floor is 25 GiB, below the documented 40 GB minimum (needed so Calamares adds swap on 40 GB disks) | small disks install but leave little room for tools and evidence | by design; documented |
+| K6 | `ID=nexoris` in os-release may make vendor installers that check `ID=debian` refuse to run | rare third-party install failures | mitigated by `ID_LIKE=debian` and `DEBIAN_VERSION_CODENAME=trixie` |
+
+## Control Center (Milestone 1)
+
+| # | Issue | Status |
+|---|---|---|
+| C1 | Firewall card shows service state only; reading the ruleset needs the helper (`firewall-status`) and is not wired to the UI | Phase 8 |
+| C2 | "Updates" counts upgrades known to the *cached* APT index; it does not refresh the index (that needs root) | by design; refresh button via helper in Phase 4 |
+| C3 | `release` and `vendor` tools are manual (instructions shown) | Phase 5: signature-verified release installer |
+| C4 | Multi-container services (Greenbone, BloodHound CE, Caldera, Timesketch) cannot be deployed from the UI | Phase 7 Lab/Service manager |
+| C5 | Workspaces implement projects and scope; scans, findings UI, evidence UI and reports are not implemented yet (the database schema is) | Phase 6 |
+| C6 | Install/remove of pipx/go/cargo/git tools runs as the user without a sandbox beyond the per-user venv/dir | Phase 8: AppArmor/bubblewrap confinement |
+| C7 | No AppArmor profile for `nexoris-helper` or the Control Center yet | Phase 8 |
+| C8 | Activity log is per user, not tamper-evident (the custody chain is) | Phase 8 |
+
+## Build
+
+| # | Issue | Status |
+|---|---|---|
+| B1 | ISO build is not bit-for-bit reproducible (mirror state, live-build timestamps); the NEXORIS `.deb`s are | Phase 9: snapshot.debian.org pinning |
+| B2 | ~~OVA production designed but not implemented~~ | **resolved in Milestone 2**: `scripts/vm/export_vm.py` (qemu-img + generalize; Packer not needed) |
+| B3 | Boot tests run under QEMU TCG when KVM is unavailable: slow, and timing-sensitive | acceptable for CI; use KVM runners for releases |
+| B5 | The live-build `contrib` area pulls firmware *installer* packages (e.g. `firmware-b43-installer`) that download from third-party hosts at install time; builds behind an allow-listed proxy fail | `contrib` is excluded; a test enforces it |
+| B6 | `boot_test.py serial` relies on journald forwarding to the serial console; under TCG the live system needs ~5–10 min to reach `graphical.target` | use KVM runners for routine CI |
+| B7 | Under TCG, `plasma-ksplash.service` hits its 40 s start timeout (the desktop is not ready in time); the session still starts. ksplash was verified to load Breeze's splash with the NEXORIS global theme | re-check under KVM |
+| B4 | VMware Workstation and VirtualBox have not been tested by the project yet; the OVA/VDI are validated structurally and booted in QEMU on the hardware they declare (EFI, AHCI, e1000) | manual test cases V-VMW-1, V-VBX-1 |
+| B8 | A full installation test takes ~75 min under TCG; a host restart kills the test VM | run on KVM runners; `vmctl` uses `cache=writeback` so completed guest writes survive |
+| B9 | The ISOs built in Milestone 2 predate the APT update-stamp hook (dashboard index age) | fixed in source; included from the next build |
+| B10 | The ISOs built in Milestone 2 lock the live session's screen after 5 min (settings written too late by an autostart entry); the live password is `live` | fixed in source (live-config component, verified in a live VM); included from the next build |

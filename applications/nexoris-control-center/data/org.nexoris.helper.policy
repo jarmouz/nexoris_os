@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  polkit action for the NEXORIS privileged helper.
+  Only members of the sudo group can authenticate (Debian's default admin rule),
+  and they must enter their password; it is cached briefly (auth_admin_keep).
+  Remote/inactive sessions are always denied.
+-->
+<policyconfig>
+  <vendor>NEXORIS OS</vendor>
+  <icon_name>nexoris-control-center</icon_name>
+
+  <action id="org.nexoris.helper.run">
+    <description>Manage NEXORIS security tool packages and read security status</description>
+    <message>Authentication is required to install, update or remove security tools, or to read the firewall ruleset.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/nexoris/nexoris-helper</annotate>
+  </action>
+</policyconfig>

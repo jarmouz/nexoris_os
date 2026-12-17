@@ -1,0 +1,28 @@
+#!/bin/sh
+# nexoris-banner — terminal banner with live system information (no network access).
+set -u
+C='\033[38;2;0;212;255m'; B='\033[38;2;47;123;255m'; P='\033[38;2;139;92;246m'
+M='\033[38;2;138;151;170m'; G='\033[38;2;34;197;94m'; Y='\033[38;2;245;165;36m'; R='\033[0m'
+
+. /etc/os-release 2>/dev/null || PRETTY_NAME="unknown"
+kernel=$(uname -r)
+up=$(uptime -p 2>/dev/null | sed 's/^up //')
+mem=$(free -h 2>/dev/null | awk '/^Mem:/ {print $3 " / " $2}')
+disk=$(df -h / 2>/dev/null | awk 'NR==2 {print $3 " / " $2 " (" $5 ")"}')
+addr=$(ip -4 -brief address show scope global 2>/dev/null | awk '{printf "%s %s  ", $1, $3}')
+fw="unknown"; aa="unknown"
+if command -v systemctl >/dev/null 2>&1; then
+  if systemctl is-active --quiet nftables 2>/dev/null; then fw="${G}active${R}"; else fw="${Y}inactive${R}"; fi
+fi
+if [ -r /sys/module/apparmor/parameters/enabled ]; then
+  if [ "$(cat /sys/module/apparmor/parameters/enabled)" = "Y" ]; then aa="${G}enabled${R}"; else aa="${Y}disabled${R}"; fi
+fi
+
+printf "${C}  ███╗   ██╗${B}███████╗${P}██╗  ██╗${R}\n"
+printf "${C}  ████╗  ██║${B}██╔════╝${P}╚██╗██╔╝${R}   ${C}NEXORIS OS${R}  ${M}Master the Cyber Domain${R}\n"
+printf "${C}  ██╔██╗ ██║${B}█████╗  ${P} ╚███╔╝ ${R}   ${M}%s${R}\n" "$PRETTY_NAME"
+printf "${C}  ██║╚██╗██║${B}██╔══╝  ${P} ██╔██╗ ${R}   ${M}kernel${R} %s  ${M}up${R} %s\n" "$kernel" "$up"
+printf "${C}  ██║ ╚████║${B}███████╗${P}██╔╝ ██╗${R}   ${M}memory${R} %s  ${M}disk${R} %s\n" "$mem" "$disk"
+printf "${C}  ╚═╝  ╚═══╝${B}╚══════╝${P}╚═╝  ╚═╝${R}   ${M}firewall${R} %b  ${M}apparmor${R} %b\n" "$fw" "$aa"
+[ -n "$addr" ] && printf "                                ${M}net${R} %s\n" "$addr"
+printf "\n  ${M}Authorised use only. Offensive tools are for scoped engagements and the isolated lab.${R}\n\n"

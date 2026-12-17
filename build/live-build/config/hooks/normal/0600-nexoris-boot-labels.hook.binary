@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs in binary/ before the ISO is assembled: replace live-build's generic
+# "Live system" boot-menu labels with NEXORIS ones (GRUB and ISOLINUX).
+set -e
+for cfg in boot/grub/grub.cfg isolinux/live.cfg; do
+    [ -f "$cfg" ] || continue
+    sed -i -e 's/Live system (/NEXORIS OS Live (/g' \
+           -e 's/Live system, kernel/NEXORIS OS Live, kernel/g' "$cfg"
+    grep -q 'NEXORIS OS Live' "$cfg" || { echo "boot-labels hook: no entries renamed in $cfg" >&2; exit 1; }
+done

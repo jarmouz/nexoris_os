@@ -1,0 +1,21 @@
+#!/bin/sh
+# Start the NEXORIS OS installer (Calamares) with the NEXORIS configuration.
+# Adapted from Debian's calamares-install-debian (ISC).
+set -u
+CONFIG=/usr/share/nexoris/installer
+
+# live-build leaves a stale /etc/fstab that confuses Calamares' partitioning.
+if [ -e /etc/fstab ]; then
+    sudo mv /etc/fstab /etc/fstab.orig.calamares
+fi
+
+# Calamares runs as root through pkexec and draws through Xwayland.
+xhost +si:localuser:root >/dev/null 2>&1 || true
+pkexec /usr/bin/calamares -c "$CONFIG"
+status=$?
+xhost -si:localuser:root >/dev/null 2>&1 || true
+
+if [ -e /etc/fstab.orig.calamares ]; then
+    sudo mv /etc/fstab.orig.calamares /etc/fstab
+fi
+exit "$status"

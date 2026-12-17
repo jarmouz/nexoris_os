@@ -1,0 +1,2 @@
+# ISO pool for BIOS installs (see 75-installer-pool-efi.list.binary).
+grub-pc

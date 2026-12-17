@@ -1,0 +1,150 @@
+# NEXORIS OS tool catalog — Network Security
+# Debian package names verified against the Debian 13.8 (trixie) main index dated 2026-11-21.
+category:
+  id: network
+  name: Network Security
+  description: Packet capture, protocol analysis, MITM testing in labs and wireless auditing.
+tools:
+  - id: wireshark
+    name: Wireshark
+    description: Graphical network protocol analyzer.
+    homepage: https://www.wireshark.org
+    source: https://gitlab.com/wireshark/wireshark
+    license: GPL-2.0-or-later
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: gui
+    binaries: [wireshark]
+    install: {method: apt, package: wireshark}
+    notes: Capture rights come from the 'wireshark' group (dumpcap capabilities), never from running the GUI as root.
+    docs: https://www.wireshark.org/docs/
+
+  - id: tshark
+    name: TShark
+    description: Terminal version of Wireshark.
+    homepage: https://www.wireshark.org
+    source: https://gitlab.com/wireshark/wireshark
+    license: GPL-2.0-or-later
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [tshark]
+    install: {method: apt, package: tshark}
+    docs: https://www.wireshark.org/docs/man-pages/tshark.html
+
+  - id: tcpdump
+    name: tcpdump
+    description: Command-line packet capture.
+    homepage: https://www.tcpdump.org
+    source: https://github.com/the-tcpdump-group/tcpdump
+    license: BSD-3-Clause
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [tcpdump]
+    install: {method: apt, package: tcpdump}
+    docs: https://www.tcpdump.org/manpages/tcpdump.1.html
+
+  - id: ettercap
+    name: Ettercap
+    description: Suite for man-in-the-middle testing on LANs. Lab use only.
+    homepage: https://www.ettercap-project.org
+    source: https://github.com/Ettercap/ettercap
+    license: GPL-2.0-or-later
+    tier: advanced
+    maintenance: slow
+    risk: intrusive
+    launcher: gui
+    binaries: [ettercap]
+    install: {method: apt, package: ettercap-graphical}
+    docs: https://www.ettercap-project.org/
+
+  - id: bettercap
+    name: bettercap
+    description: Network attack and monitoring framework (WiFi, BLE, Ethernet). Lab use only.
+    homepage: https://www.bettercap.org
+    source: https://github.com/bettercap/bettercap
+    license: GPL-3.0-only
+    tier: advanced
+    maintenance: active
+    risk: intrusive
+    launcher: cli
+    binaries: [bettercap]
+    install: {method: apt, package: bettercap}
+    docs: https://www.bettercap.org/
+
+  - id: responder
+    name: Responder
+    description: LLMNR/NBT-NS/mDNS poisoner for assessing name-resolution weaknesses. Lab and authorised scopes only.
+    homepage: https://github.com/lgandx/Responder
+    source: https://github.com/lgandx/Responder
+    license: GPL-3.0-only
+    tier: advanced
+    maintenance: active
+    risk: intrusive
+    launcher: cli
+    also_in: [active-directory]
+    binaries: []
+    install: {method: git, repo: "https://github.com/lgandx/Responder.git", entry: "Responder.py"}
+    notes: Not packaged in Debian 13. Requires root and opens listeners on the chosen interface; never on host networks outside scope.
+    docs: https://github.com/lgandx/Responder#readme
+
+  - id: netcat
+    name: Netcat (OpenBSD)
+    description: TCP/UDP connections and listeners.
+    homepage: https://salsa.debian.org/debian/netcat-openbsd
+    source: https://salsa.debian.org/debian/netcat-openbsd
+    license: BSD-3-Clause
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [nc.openbsd]
+    install: {method: apt, package: netcat-openbsd}
+    docs: https://manpages.debian.org/trixie/netcat-openbsd/nc.1.en.html
+
+  - id: socat
+    name: socat
+    description: Multipurpose relay for bidirectional data transfer.
+    homepage: http://www.dest-unreach.org/socat/
+    source: http://www.dest-unreach.org/socat/
+    license: GPL-2.0-only
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [socat]
+    install: {method: apt, package: socat}
+    docs: http://www.dest-unreach.org/socat/doc/socat.html
+
+  - id: openssl
+    name: OpenSSL
+    description: TLS toolkit and cryptography CLI.
+    homepage: https://www.openssl.org
+    source: https://github.com/openssl/openssl
+    license: Apache-2.0
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [openssl]
+    install: {method: apt, package: openssl}
+    docs: https://docs.openssl.org/
+
+  - id: aircrack-ng
+    name: Aircrack-ng
+    description: Wi-Fi security auditing suite.
+    homepage: https://www.aircrack-ng.org
+    source: https://github.com/aircrack-ng/aircrack-ng
+    license: GPL-2.0-or-later
+    tier: hardware
+    maintenance: active
+    risk: intrusive
+    launcher: cli
+    binaries: [aircrack-ng, airodump-ng]
+    install: {method: apt, package: aircrack-ng}
+    requires_hardware: A wireless adapter with monitor mode; in a VM, a USB adapter passed through to the guest.
+    docs: https://www.aircrack-ng.org/documentation.html

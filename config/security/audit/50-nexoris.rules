@@ -1,0 +1,40 @@
+## NEXORIS OS audit rules (/etc/audit/rules.d/50-nexoris.rules).
+## Focus: identity, privilege use, persistence and the NEXORIS helper.
+
+-D
+-b 8192
+-f 1
+--backlog_wait_time 60000
+
+# Identity and authentication databases
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k privilege
+-w /etc/sudoers.d/ -p wa -k privilege
+
+# Privileged entry points
+-w /usr/bin/sudo -p x -k privilege
+-w /usr/bin/pkexec -p x -k privilege
+-w /usr/libexec/nexoris/nexoris-helper -p x -k nexoris-helper
+-w /etc/nexoris/ -p wa -k nexoris-config
+-w /usr/share/nexoris/catalog/ -p wa -k nexoris-catalog
+
+# Persistence locations
+-w /etc/systemd/system/ -p wa -k persistence
+-w /etc/cron.d/ -p wa -k persistence
+-w /etc/crontab -p wa -k persistence
+-w /var/spool/cron/ -p wa -k persistence
+-w /etc/ld.so.preload -p wa -k persistence
+
+# Firewall and kernel module changes
+-w /usr/sbin/nft -p x -k firewall
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modules
+
+# Time changes
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k time-change
+
+# SSH configuration
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd

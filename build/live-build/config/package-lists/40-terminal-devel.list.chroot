@@ -1,0 +1,18 @@
+# NEXORIS terminal and developer toolchain.
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+tmux
+git
+python3
+python3-venv
+pipx
+golang-go
+rustc
+cargo
+build-essential
+fzf
+ripgrep
+bat
+jq
+fastfetch

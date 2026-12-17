@@ -1,0 +1,2 @@
+# ~/.zshrc — NEXORIS OS default. Personal settings go below the source line.
+[[ -r /usr/share/nexoris/zsh/nexoris.zsh ]] && source /usr/share/nexoris/zsh/nexoris.zsh

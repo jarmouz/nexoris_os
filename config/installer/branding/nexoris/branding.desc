@@ -1,0 +1,42 @@
+# NEXORIS OS — Calamares branding
+---
+componentName: nexoris
+
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,620px
+windowPlacement: center
+
+strings:
+    productName:         NEXORIS OS
+    shortProductName:    NEXORIS
+    version:             "1.0"
+    shortVersion:        "1.0"
+    versionedName:       NEXORIS OS 1.0
+    shortVersionedName:  NEXORIS 1.0
+    # Used only when bootloader.conf has no efiBootloaderId (it does: "debian").
+    bootloaderEntryName: debian
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+    donateUrl:           ""
+
+sidebar: widget
+navigation: widget
+
+# PNGs are rendered from the NEXORIS SVG artwork when the package is built.
+images:
+    productLogo:         "nexoris-logo.png"
+    productIcon:         "nexoris-logo.png"
+    productWelcome:      "nexoris-welcome.png"
+
+slideshow:               "show.qml"
+slideshowAPI:            2
+
+style:
+    SidebarBackground:        "#07090D"
+    SidebarText:              "#E6EDF5"
+    SidebarTextCurrent:       "#00D4FF"
+    SidebarBackgroundCurrent: "#121821"

@@ -1,0 +1,7 @@
+# NEXORIS OS — Calamares job: EFI fallback loader through shim (see the command).
+---
+type:       "job"
+name:       "nexoris-efi-fallback"
+interface:  "process"
+command:    "/usr/lib/nexoris/installer/nexoris-efi-fallback"
+timeout:    600

@@ -1,0 +1,180 @@
+# NEXORIS OS tool catalog — Reconnaissance & OSINT
+# Debian package names verified against the Debian 13.8 (trixie) main index dated 2026-11-21.
+# Versions are NOT stored here: the Tool Manager reads the installed/candidate version at runtime.
+category:
+  id: reconnaissance
+  name: Reconnaissance & OSINT
+  description: Asset discovery, DNS intelligence and public-source information gathering.
+tools:
+  - id: nmap
+    name: Nmap
+    description: Network discovery and port/service scanner with the NSE scripting engine.
+    homepage: https://nmap.org
+    source: https://github.com/nmap/nmap
+    license: LicenseRef-NPSL
+    tier: core
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [nmap]
+    install: {method: apt, package: nmap}
+    docs: https://nmap.org/book/man.html
+
+  - id: masscan
+    name: Masscan
+    description: Asynchronous high-rate TCP port scanner. Rate-limit carefully; it can saturate links.
+    homepage: https://github.com/robertdavidgraham/masscan
+    source: https://github.com/robertdavidgraham/masscan
+    license: AGPL-3.0-only
+    tier: optional
+    maintenance: slow
+    risk: active
+    launcher: cli
+    binaries: [masscan]
+    install: {method: apt, package: masscan}
+    docs: https://github.com/robertdavidgraham/masscan#readme
+
+  - id: amass
+    name: OWASP Amass
+    description: In-depth attack-surface mapping and subdomain enumeration.
+    homepage: https://owasp.org/www-project-amass/
+    source: https://github.com/owasp-amass/amass
+    license: Apache-2.0
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [amass]
+    install: {method: go, module: "github.com/owasp-amass/amass/v4/...@master"}
+    notes: Not packaged in Debian 13. Built with the Go toolchain into ~/go/bin.
+    docs: https://github.com/owasp-amass/amass/blob/master/doc/user_guide.md
+
+  - id: subfinder
+    name: Subfinder
+    description: Passive subdomain discovery from public sources.
+    homepage: https://projectdiscovery.io
+    source: https://github.com/projectdiscovery/subfinder
+    license: MIT
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [subfinder]
+    install: {method: go, module: "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"}
+    notes: Not packaged in Debian 13.
+    docs: https://docs.projectdiscovery.io/tools/subfinder/overview
+
+  - id: theharvester
+    name: theHarvester
+    description: Gathers e-mails, names, subdomains and hosts from public sources.
+    homepage: https://github.com/laramies/theHarvester
+    source: https://github.com/laramies/theHarvester
+    license: GPL-2.0-only
+    tier: optional
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [theHarvester]
+    install: {method: pipx, spec: "git+https://github.com/laramies/theHarvester"}
+    notes: Not packaged in Debian 13.
+    docs: https://github.com/laramies/theHarvester/wiki
+
+  - id: recon-ng
+    name: Recon-ng
+    description: Modular web reconnaissance framework with a workspace database.
+    homepage: https://github.com/lanmaster53/recon-ng
+    source: https://github.com/lanmaster53/recon-ng
+    license: GPL-3.0-only
+    tier: optional
+    maintenance: slow
+    risk: passive
+    launcher: cli
+    binaries: [recon-ng]
+    install: {method: apt, package: recon-ng}
+    docs: https://github.com/lanmaster53/recon-ng/wiki
+
+  - id: spiderfoot
+    name: SpiderFoot
+    description: OSINT automation with a local web interface.
+    homepage: https://github.com/smicallef/spiderfoot
+    source: https://github.com/smicallef/spiderfoot
+    license: MIT
+    tier: container
+    maintenance: stale
+    risk: passive
+    launcher: web
+    binaries: []
+    install: {method: container, build: "https://github.com/smicallef/spiderfoot.git", port: 5001}
+    notes: Last upstream release is v4.0 (2022). Run in the lab container network, bound to 127.0.0.1 only.
+    docs: https://github.com/smicallef/spiderfoot#readme
+
+  - id: dnsrecon
+    name: DNSRecon
+    description: DNS enumeration (zone transfer checks, record brute force, SRV discovery).
+    homepage: https://github.com/darkoperator/dnsrecon
+    source: https://github.com/darkoperator/dnsrecon
+    license: GPL-2.0-only
+    tier: core
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [dnsrecon]
+    install: {method: apt, package: dnsrecon}
+    docs: https://github.com/darkoperator/dnsrecon/wiki
+
+  - id: whatweb
+    name: WhatWeb
+    description: Web technology fingerprinting.
+    homepage: https://morningstarsecurity.com/research/whatweb
+    source: https://github.com/urbanadventurer/WhatWeb
+    license: GPL-2.0-only
+    tier: core
+    maintenance: slow
+    risk: active
+    launcher: cli
+    binaries: [whatweb]
+    install: {method: apt, package: whatweb}
+    docs: https://github.com/urbanadventurer/WhatWeb/wiki
+
+  - id: assetfinder
+    name: assetfinder
+    description: Finds domains and subdomains related to a given domain from public sources.
+    homepage: https://github.com/tomnomnom/assetfinder
+    source: https://github.com/tomnomnom/assetfinder
+    license: NOASSERTION
+    tier: optional
+    maintenance: stale
+    risk: passive
+    launcher: cli
+    binaries: [assetfinder]
+    install: {method: apt, package: assetfinder}
+    docs: https://github.com/tomnomnom/assetfinder#readme
+
+  - id: pd-httpx
+    name: httpx (ProjectDiscovery)
+    description: Fast HTTP probing toolkit. Not the Python httpx library (python3-httpx), whose CLI has the same name.
+    homepage: https://projectdiscovery.io
+    source: https://github.com/projectdiscovery/httpx
+    license: MIT
+    tier: optional
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [httpx]
+    install: {method: go, module: "github.com/projectdiscovery/httpx/cmd/httpx@latest"}
+    notes: Binary name collides with python3-httpx's CLI; ~/go/bin must precede /usr/bin in PATH.
+    docs: https://docs.projectdiscovery.io/tools/httpx/overview
+
+  - id: katana
+    name: Katana
+    description: Web crawler for endpoint discovery.
+    homepage: https://projectdiscovery.io
+    source: https://github.com/projectdiscovery/katana
+    license: MIT
+    tier: optional
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [katana]
+    install: {method: go, module: "github.com/projectdiscovery/katana/cmd/katana@latest"}
+    docs: https://docs.projectdiscovery.io/tools/katana/overview

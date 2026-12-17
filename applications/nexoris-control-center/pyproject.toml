@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexoris-control-center"
+dynamic = ["version"]
+description = "NEXORIS OS Control Center"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+# On NEXORIS OS these come from Debian packages (python3-pyside6.*, python3-psutil,
+# python3-yaml, python3-jsonschema). The pins below are only for development checkouts.
+dependencies = ["PySide6-Essentials>=6.8", "psutil>=5.9", "PyYAML>=6.0", "jsonschema>=4.19"]
+
+[project.scripts]
+nexoris-control-center = "nexoris_cc.app:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "nexoris_cc.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["nexoris_cc*"]
+

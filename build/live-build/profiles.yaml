@@ -1,0 +1,14 @@
+# ISO profiles: which catalog tools (install.method == apt only) each image preinstalls.
+# Non-apt tools are never baked into an ISO; users install them from the Tool Manager.
+core:
+  description: Desktop, Control Center, hardening, containers and passive/defensive core tools.
+  tiers: [core]
+  risks: [passive]
+offensive:
+  description: Core plus the core and optional assessment tools packaged in Debian.
+  tiers: [core, optional]
+  risks: [passive, active, intrusive, exploit]
+professional:
+  description: Everything packaged in Debian, including advanced and hardware-dependent tools.
+  tiers: [core, optional, advanced, hardware]
+  risks: [passive, active, intrusive, exploit]

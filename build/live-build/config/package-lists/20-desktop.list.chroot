@@ -1,0 +1,22 @@
+# KDE Plasma 6 desktop (Debian 13 ships Plasma 6.3).
+kde-plasma-desktop
+sddm
+sddm-theme-breeze
+plasma-nm
+plasma-pa
+kscreen
+konsole
+dolphin
+kate
+ark
+okular
+kde-spectacle
+firefox-esr
+breeze-gtk-theme
+xdg-desktop-portal-kde
+fonts-inter
+fonts-jetbrains-mono
+fonts-noto-color-emoji
+plymouth
+plymouth-themes
+keepassxc

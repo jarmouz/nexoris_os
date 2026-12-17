@@ -1,0 +1,9 @@
+# Container runtimes. Docker is installed but disabled; rootless Podman is the default for labs.
+podman
+buildah
+uidmap
+passt
+slirp4netns
+docker.io
+docker-cli
+docker-compose

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORIS installer desktop icon
+Exec=nexoris-installer-desktop-icon
+StartupNotify=false
+NoDisplay=true
+X-KDE-autostart-phase=1

@@ -1,0 +1,68 @@
+# NEXORIS OS tool catalog — Active Directory Security
+# Debian package names verified against the Debian 13.8 (trixie) main index dated 2026-11-21.
+# BloodHound CE, Impacket, NetExec, Kerbrute, Certipy and Responder are defined in redteam.yaml
+# and network.yaml (also_in: active-directory); they are not duplicated here.
+category:
+  id: active-directory
+  name: Active Directory Security
+  description: Directory enumeration, Kerberos and ADCS assessment, SMB tooling.
+tools:
+  - id: ldap-utils
+    name: OpenLDAP client utilities
+    description: ldapsearch, ldapmodify and related LDAP clients.
+    homepage: https://www.openldap.org
+    source: https://git.openldap.org/openldap/openldap
+    license: OLDAP-2.8
+    tier: core
+    maintenance: active
+    risk: passive
+    launcher: cli
+    binaries: [ldapsearch]
+    install: {method: apt, package: ldap-utils}
+    docs: https://manpages.debian.org/trixie/ldap-utils/ldapsearch.1.en.html
+
+  - id: enum4linux-ng
+    name: enum4linux-ng
+    description: Windows/Samba enumeration (SMB, RPC, LDAP), rewrite of enum4linux.
+    homepage: https://github.com/cddmp/enum4linux-ng
+    source: https://github.com/cddmp/enum4linux-ng
+    license: GPL-3.0-only
+    tier: optional
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [enum4linux-ng]
+    install: {method: pipx, spec: "git+https://github.com/cddmp/enum4linux-ng"}
+    dependencies: [smbclient, samba-common-bin]
+    notes: Not in Debian 13.
+    docs: https://github.com/cddmp/enum4linux-ng#readme
+
+  - id: samba-clients
+    name: Samba client utilities
+    description: smbclient, rpcclient, net and nmblookup.
+    homepage: https://www.samba.org
+    source: https://git.samba.org/samba.git
+    license: GPL-3.0-or-later
+    tier: core
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: [smbclient, rpcclient]
+    install: {method: apt, package: smbclient}
+    dependencies: [samba-common-bin]
+    docs: https://www.samba.org/samba/docs/
+
+  - id: sharphound
+    name: SharpHound
+    description: Official BloodHound CE collector for Windows hosts.
+    homepage: https://bloodhound.specterops.io
+    source: https://github.com/SpecterOps/SharpHound
+    license: GPL-3.0-only
+    tier: advanced
+    maintenance: active
+    risk: active
+    launcher: cli
+    binaries: []
+    install: {method: vendor, url: "https://github.com/SpecterOps/SharpHound/releases"}
+    notes: A .NET Windows executable, run on an in-scope Windows host, not on NEXORIS. The matching version is downloadable from the BloodHound CE UI.
+    docs: https://bloodhound.specterops.io/collect-data/ce-collection/sharphound

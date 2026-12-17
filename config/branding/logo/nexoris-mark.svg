@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NEXORIS OS mark: an "N" carved out of a hexagonal shield, with a cyan-to-purple edge.
+     Original artwork for NEXORIS OS. Licence: CC-BY-SA-4.0. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00D4FF"/>
+      <stop offset="0.55" stop-color="#2F7BFF"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121821"/>
+      <stop offset="1" stop-color="#07090D"/>
+    </linearGradient>
+  </defs>
+  <path d="M128 12 L228 70 L228 186 L128 244 L28 186 L28 70 Z" fill="url(#fill)" stroke="url(#edge)" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M84 178 L84 78 L100 78 L156 152 L156 78 L172 78 L172 178 L156 178 L100 104 L100 178 Z" fill="url(#edge)"/>
+  <circle cx="128" cy="40" r="5" fill="#00D4FF"/>
+</svg>

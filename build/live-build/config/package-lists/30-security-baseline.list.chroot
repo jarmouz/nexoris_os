@@ -1,0 +1,19 @@
+# Security baseline (see documentation/architecture/ARCHITECTURE.md, section 11).
+nftables
+apparmor
+apparmor-utils
+apparmor-profiles
+apparmor-profiles-extra
+auditd
+unattended-upgrades
+apt-listchanges
+needrestart
+debsums
+cryptsetup
+cryptsetup-initramfs
+libpam-pwquality
+polkitd
+pkexec
+wireguard-tools
+openvpn
+network-manager-openvpn

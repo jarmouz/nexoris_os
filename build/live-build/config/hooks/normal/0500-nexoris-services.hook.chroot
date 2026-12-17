@@ -1,0 +1,24 @@
+#!/bin/sh
+# Service defaults: nothing listens on the network, security services on.
+set -e
+
+enable_unit() { systemctl enable "$1" 2>/dev/null || echo "hook: cannot enable $1 (not installed?)"; }
+disable_unit() { systemctl disable "$1" 2>/dev/null || true; }
+
+enable_unit nftables.service
+enable_unit apparmor.service
+enable_unit auditd.service
+enable_unit unattended-upgrades.service
+
+# Installed for convenience, off until the user opts in.
+disable_unit docker.service
+disable_unit docker.socket
+disable_unit containerd.service
+disable_unit ssh.service
+disable_unit ssh.socket
+disable_unit clamav-freshclam.service
+
+# No service may bind to a public interface by default: report anything that would.
+for unit in $(systemctl list-unit-files --state=enabled --type=socket --no-legend 2>/dev/null | awk '{print $1}'); do
+    echo "hook: enabled socket unit: $unit"
+done

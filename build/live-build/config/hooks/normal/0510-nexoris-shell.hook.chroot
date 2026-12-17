@@ -1,0 +1,11 @@
+#!/bin/sh
+# Make zsh the default shell for accounts created by live-config and Calamares.
+set -e
+if [ -f /etc/adduser.conf ]; then
+    sed -i -E 's|^#?[[:space:]]*DSHELL=.*|DSHELL=/bin/zsh|' /etc/adduser.conf
+fi
+if [ -f /etc/default/useradd ]; then
+    sed -i -E 's|^#?[[:space:]]*SHELL=.*|SHELL=/bin/zsh|' /etc/default/useradd
+fi
+# The installer's user shell is set in the NEXORIS Calamares configuration
+# (config/installer/modules/users.conf, shipped by nexoris-installer).

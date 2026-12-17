@@ -1,0 +1,14 @@
+# System-wide KDE defaults for NEXORIS OS (/etc/xdg/kdeglobals).
+# Users can override everything in System Settings; this only sets first-login defaults.
+[General]
+ColorScheme=Nexoris
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+TerminalApplication=konsole
+
+[Icons]
+Theme=breeze-dark
+
+[KDE]
+LookAndFeelPackage=org.nexoris.desktop
+SingleClick=false
