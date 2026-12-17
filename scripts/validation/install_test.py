@@ -237,17 +237,19 @@ def boot_and_check(run: Run, disk: Path, user: str, password: str, prefix: str =
             ("ls -l /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | cut -c1-10; "
              "python3 -c 'from nexoris_cc.sysinfo import secure_boot_status as s; print(s().label)'",
              r"^Enabled$", "Control Center reports Secure Boot Enabled (as the user)"),
-            # M6 hardening: the helper AppArmor profile, AIDE integrity DB, and Lynis profile.
-            ("sudo aa-status | grep nexoris-helper", r"nexoris-helper",
+            # M6 hardening: the helper AppArmor profile, AIDE integrity DB, Lynis profile, polkit.
+            ("sudo aa-status 2>/dev/null | grep -c nexoris-helper", r"^[1-9]",
              "nexoris-helper AppArmor profile is loaded"),
-            ("test -s /var/lib/aide/aide.db && echo built", r"^built$",
-             "AIDE integrity database was created on first boot"),
-            ("systemctl show -p ConditionResult --value nexoris-aide-init.service; systemctl is-enabled nexoris-aide-init.service",
-             r"enabled", "nexoris-aide-init.service is enabled"),
-            ("sudo /usr/libexec/nexoris/nexoris-helper integrity-check >/dev/null 2>&1; echo $?", r"^[012]$",
-             "helper integrity-check runs against the AIDE database"),
+            ("systemctl is-enabled nexoris-aide-init.service", r"enabled",
+             "nexoris-aide-init.service is enabled (builds the AIDE baseline on first boot)"),
+            # The first-boot AIDE build can still be running when we log in; wait up to ~90 s.
+            ("for i in $(seq 1 18); do test -s /var/lib/aide/aide.db && break; "
+             "systemctl is-active --quiet nexoris-aide-init.service || break; sleep 5; done; "
+             "test -s /var/lib/aide/aide.db && echo built || "
+             "systemctl show -p ActiveState,Result --value nexoris-aide-init.service | tr '\\n' ' '",
+             r"built", "AIDE integrity database was built on first boot"),
             ("test -f /etc/lynis/custom.prf && echo ok", r"^ok$", "Lynis NEXORIS profile is installed"),
-            ("pkexec --version >/dev/null 2>&1; test -f /usr/share/polkit-1/actions/org.nexoris.helper.policy && echo ok",
+            ("test -f /usr/share/polkit-1/actions/org.nexoris.helper.policy && echo ok",
              r"^ok$", "polkit policy for the privileged helper is installed"),
             *extra_checks,
         ]

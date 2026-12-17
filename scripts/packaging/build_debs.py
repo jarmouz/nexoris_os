@@ -347,8 +347,13 @@ fi
               " Default-deny nftables firewall, kernel sysctl hardening, auditd rules,\n"
               " hardened (but not installed) SSH server settings, automatic security\n"
               " updates and a blacklist of rarely used network protocols.",
+              # Note: apt-listbugs is deliberately NOT recommended. It installs an APT
+              # hook that queries the Debian bug tracker over the network on every apt
+              # run — unwanted phone-home on a security distro, and it breaks offline/
+              # sandboxed apt (including the ISO build). debsums/needrestart/libpam-tmpdir/
+              # apt-listchanges are local-only.
               extra="Recommends: apparmor-profiles, apparmor-profiles-extra, needrestart, debsums,\n"
-                    " libpam-tmpdir, apt-listchanges, apt-listbugs, aide, aide-common, lynis\n")
+                    " libpam-tmpdir, apt-listchanges, aide, aide-common, lynis\n")
     return p
 
 

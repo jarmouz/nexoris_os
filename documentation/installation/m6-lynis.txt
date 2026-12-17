@@ -13,8 +13,16 @@ Baseline (NEXORIS hardening configs placed, before extra packages):
   Hardening index : 54   Tests performed : 230   Warnings: 3   Suggestions: 40
 
 After adopting Lynis's low-risk suggestions (now in nexoris-hardening Recommends:
-libpam-tmpdir, apt-listchanges, apt-listbugs, needrestart, debsums):
+libpam-tmpdir, apt-listchanges, needrestart, debsums):
   Hardening index : 58   Tests performed : 230   Suggestions: 36
+
+NOTE: apt-listbugs was initially adopted too but then REMOVED. It installs an APT
+hook that queries the Debian bug tracker over the network on every apt run — an
+unwanted phone-home for a security distro, and it breaks apt in the offline/
+sandboxed ISO build (observed: "Sub-process /usr/bin/apt-listbugs apt returned an
+error code" during live-build's chroot stage). Dropping it may cost ~1 index point;
+correctness and no surprise network calls take priority. The remaining four
+packages are local-only.
 
 Remaining suggestions are mostly container artifacts (no /vmlinuz, runlevel/boot
 detection, Lynis self-age) or optional add-ons (fail2ban). The NEXORIS Lynis
