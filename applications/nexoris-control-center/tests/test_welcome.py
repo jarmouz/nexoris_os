@@ -14,6 +14,7 @@ def test_secure_boot_states(tmp_path):
     efivars = tmp_path / "firmware/efi/efivars"
     efivars.mkdir(parents=True)
     assert sysinfo.secure_boot_status(tmp_path).label == "Unknown"
+    assert sysinfo.SECURE_BOOT_VAR == "SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"  # EFI_GLOBAL_VARIABLE
     var = efivars / sysinfo.SECURE_BOOT_VAR
     var.write_bytes(b"\x06\x00\x00\x00\x01")
     assert sysinfo.secure_boot_status(tmp_path).ok is True

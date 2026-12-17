@@ -189,7 +189,7 @@ def failed_units() -> Status:
     return Status(True, "All units OK")
 
 
-SECURE_BOOT_VAR = "SecureBoot-8be4df61-93ca-11d2-aa0d-e98c2b5ad6e8"
+SECURE_BOOT_VAR = "SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
 
 
 def secure_boot_status(sys_root: Path = Path("/sys")) -> Status:

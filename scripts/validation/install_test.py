@@ -129,7 +129,7 @@ def phase_install(run: Run, iso: Path) -> None:
         vm.key("ret")                                      # "Install Now" has the focus
         started = time.time()
         wait_for(vm, "sudo grep -qE 'Installation failed|Job .*umount.* finished|ViewManager::onInstallationFailed"
-                     "|Installation finished' /root/.cache/calamares/session.log "
+                     "|Installation finished|completion: (succeeded|failed)' /root/.cache/calamares/session.log "
                      "|| ! pgrep -x calamares >/dev/null", 7200, 60)
         time.sleep(20)
         run.shot(vm, "10-finished")
@@ -172,7 +172,8 @@ def phase_inspect(run: Run) -> None:
 
 
 def boot_and_check(run: Run, disk: Path, user: str, password: str, prefix: str = "1",
-                   extra_checks: list[tuple[str, str, str]] = (), **vm_options) -> None:
+                   extra_checks: list[tuple[str, str, str]] = (), graphical_login: bool = False,
+                   **vm_options) -> None:
     """Boot an installed disk with Secure Boot and an empty boot-entry store, log in, check it.
 
     The fresh variable store (Microsoft keys, no boot entries) is what a VM
@@ -228,6 +229,14 @@ def boot_and_check(run: Run, disk: Path, user: str, password: str, prefix: str =
              "EFI fallback loader is shim (booted through it: no NVRAM entry)"),
             ("sudo debconf-show grub-efi-amd64 | grep force_efi_extra_removable", r"true",
              "GRUB upgrades keep the EFI fallback path (force_efi_extra_removable)"),
+            ("grep -rh '^Current=' /etc/sddm.conf.d/", r"^Current=nexoris$", "SDDM uses the NEXORIS login theme"),
+            ("ps -o args= -C sddm-greeter-qt6", r"/usr/share/sddm/themes/nexoris", "running greeter loaded the NEXORIS theme"),
+            ("dpkg-divert --list | grep kded_plasma-welcome", r"nexoris-disabled", "KDE Welcome Center plugin diverted"),
+            ("test -x /usr/bin/nexoris-welcome && cat /etc/xdg/autostart/org.nexoris.Welcome.desktop | grep ^Exec=",
+             r"nexoris-welcome --autostart", "NEXORIS Welcome autostarts at login"),
+            ("ls -l /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | cut -c1-10; "
+             "python3 -c 'from nexoris_cc.sysinfo import secure_boot_status as s; print(s().label)'",
+             r"^Enabled$", "Control Center reports Secure Boot Enabled (as the user)"),
             *extra_checks,
         ]
         for command, pattern, desc in checks:
@@ -236,9 +245,28 @@ def boot_and_check(run: Run, disk: Path, user: str, password: str, prefix: str =
         _, failed_units = vm.sh("systemctl --failed --no-legend")
         if failed_units.strip():
             print(failed_units)
-        vm.key("ctrl-alt-f1")
+        # Back to the greeter, on whichever VT SDDM gave it (tty2 on an installed system).
+        vm.sh("sudo chvt $(loginctl list-sessions --no-legend | awk '$6==\"greeter\"{sub(\"tty\",\"\",$7); print $7}')")
         time.sleep(10)
         run.shot(vm, f"{prefix}6-login-screen-again")
+        if graphical_login:
+            # Log in through the NEXORIS greeter.
+            vm.click(640, 427)                              # the user name field
+            vm.type(user); vm.key("tab"); vm.type(password); vm.key("ret")
+            deadline = time.time() + 900                    # Plasma start under TCG
+            while time.time() < deadline:
+                if vm.sh(f"pgrep -u {user} -x plasmashell >/dev/null")[0] == 0:
+                    break
+                time.sleep(20)
+            time.sleep(90)                                  # before the 5-minute idle lock
+            run.shot(vm, f"{prefix}7-desktop")
+            for command, pattern, desc in (
+                (f"pgrep -c -u {user} plasmashell", r"^[1-9]", "Plasma session started from the NEXORIS greeter"),
+                ("pgrep -fc 'nexoris-welcome --autostart'", r"^[1-9]", "NEXORIS Welcome opened at first login"),
+                ("pgrep -c plasma-welcome; true", r"^0$", "KDE Welcome Center did not open"),
+            ):
+                status, out = vm.sh(command, timeout=120)
+                run.check(re.search(pattern, out.strip(), re.M) is not None, desc, out.strip()[-300:])
         vm.sh("sudo systemctl poweroff", timeout=30)
         vm.wait_exit(300)
     finally:
@@ -247,7 +275,7 @@ def boot_and_check(run: Run, disk: Path, user: str, password: str, prefix: str =
 
 
 def phase_boot(run: Run) -> None:
-    boot_and_check(run, run.work / "disk.qcow2", USER, PASSWORD, prefix="1")
+    boot_and_check(run, run.work / "disk.qcow2", USER, PASSWORD, prefix="1", graphical_login=True)
 
 
 def main(argv=None) -> int:
