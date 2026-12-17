@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import uuid
 from contextlib import contextmanager
@@ -214,6 +215,35 @@ MIGRATIONS: list[str] = [
     CREATE INDEX idx_custody_evidence ON custody_events(evidence_id, id);
     CREATE INDEX idx_activity_ts ON activity_log(ts DESC);
     """,
+    # 2 — Milestone 4 workspaces
+    """
+    ALTER TABLE scan_runs ADD COLUMN status TEXT NOT NULL DEFAULT 'finished'
+        CHECK (status IN ('running','finished','failed','cancelled'));
+    ALTER TABLE scan_runs ADD COLUMN summary TEXT NOT NULL DEFAULT '';
+    ALTER TABLE evidence ADD COLUMN kind TEXT NOT NULL DEFAULT 'file'
+        CHECK (kind IN ('file','scan-output','screenshot','export','report','analysis','roe'));
+    ALTER TABLE evidence ADD COLUMN original_path TEXT NOT NULL DEFAULT '';
+    ALTER TABLE evidence ADD COLUMN stored INTEGER NOT NULL DEFAULT 0 CHECK (stored IN (0,1));
+    ALTER TABLE findings ADD COLUMN source_ref TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX idx_findings_source ON findings(project_id, source_ref) WHERE source_ref != '';
+    ALTER TABLE campaign_techniques ADD COLUMN technique_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE campaign_techniques ADD COLUMN target TEXT NOT NULL DEFAULT '';
+    ALTER TABLE campaign_techniques ADD COLUMN atomic_tests_json TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE campaign_techniques ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';
+    CREATE UNIQUE INDEX idx_campaign_technique ON campaign_techniques(campaign_id, attack_id, target);
+    ALTER TABLE timeline_events ADD COLUMN kind TEXT NOT NULL DEFAULT '';
+    ALTER TABLE timeline_events ADD COLUMN artifact TEXT NOT NULL DEFAULT '';
+    CREATE INDEX idx_timeline_project ON timeline_events(project_id, ts);
+    ALTER TABLE osint_results ADD COLUMN in_scope INTEGER NOT NULL DEFAULT 1 CHECK (in_scope IN (0,1));
+    CREATE UNIQUE INDEX idx_osint_unique ON osint_results(project_id, source, result_type, value);
+    CREATE TABLE reports (
+        id          INTEGER PRIMARY KEY,
+        project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        path        TEXT NOT NULL,
+        sha256      TEXT NOT NULL CHECK (length(sha256) = 64),
+        created_at  TEXT NOT NULL
+    );
+    """,
 ]
 
 GENESIS_HASH = "0" * 64
@@ -366,7 +396,8 @@ class Database:
     def add_finding(self, project_id: int, title: str, severity: str, **fields: Any) -> int:
         if severity not in SEVERITIES:
             raise ValueError(f"unknown severity {severity!r}")
-        allowed = {"asset_id", "scan_run_id", "cvss_vector", "cvss_score", "status", "description", "impact", "remediation"}
+        allowed = {"asset_id", "scan_run_id", "cvss_vector", "cvss_score", "status", "description", "impact",
+                   "remediation", "source_ref"}
         extra = {k: v for k, v in fields.items() if k in allowed}
         refs = json.dumps(fields.get("references", []))
         attack = json.dumps(fields.get("attack_ids", []))
@@ -387,20 +418,55 @@ class Database:
 
     # -- evidence & chain of custody -------------------------------------
     def add_evidence(self, project_id: int, file_path: Path, label: str, description: str = "",
-                     collected_by: str | None = None, location: str = "") -> int:
-        file_path = Path(file_path).resolve()
-        digest, size = sha256_file(file_path)
+                     collected_by: str | None = None, location: str = "", kind: str = "file",
+                     store: bool = True, finding_id: int | None = None) -> int:
+        """Register an evidence file: hash it and, with ``store``, keep a read-only copy in the project.
+
+        The stored copy is named after its SHA-256 and verified after copying, so the
+        record always describes the bytes NEXORIS holds. ``store=False`` hashes the
+        file in place (large disk or memory images).
+        """
+        source = Path(file_path).resolve()
+        if not source.is_file():
+            raise ValueError(f"not a regular file: {source}")
+        digest, size = sha256_file(source)
+        path = source
+        if store:
+            project = self.project(project_id)
+            folder = paths.project_dir(project["uuid"], "evidence")
+            safe = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in source.name)[-80:] or "file"
+            path = folder / f"{digest[:16]}-{safe}"
+            if not path.exists():
+                tmp = path.with_name(path.name + ".part")
+                shutil.copyfile(source, tmp)
+                copied, _ = sha256_file(tmp)
+                if copied != digest:
+                    tmp.unlink()
+                    raise OSError(f"{source} changed while it was copied")
+                os.chmod(tmp, 0o400)
+                tmp.rename(path)
         actor = collected_by or os.environ.get("USER") or str(os.getuid())
         with self.tx() as c:
             cur = c.execute(
-                "INSERT INTO evidence (project_id, label, path, sha256, size_bytes, description, collected_by, collected_at)"
-                " VALUES (?,?,?,?,?,?,?,?)",
-                (project_id, label, str(file_path), digest, size, description, actor, utcnow()),
+                "INSERT INTO evidence (project_id, finding_id, label, path, sha256, size_bytes, description,"
+                " collected_by, collected_at, kind, original_path, stored) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (project_id, finding_id, label, str(path), digest, size, description, actor, utcnow(), kind,
+                 str(source), int(store)),
             )
             eid = cur.lastrowid
-            self._append_custody(c, eid, "acquired", actor, location, f"sha256={digest}")
-        self.log("evidence.add", label, project_id=project_id, sha256=digest, size=size)
+            note = f"sha256={digest}; source={source}" + ("; stored copy" if store else "; hashed in place")
+            self._append_custody(c, eid, "acquired", actor, location, note)
+        self.log("evidence.add", label, project_id=project_id, sha256=digest, size=size, kind=kind)
         return eid
+
+    def evidence_items(self, project_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM evidence WHERE project_id = ? ORDER BY id", (project_id,)).fetchall()
+
+    def evidence_item(self, evidence_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
+
+    def link_evidence(self, evidence_id: int, finding_id: int | None) -> None:
+        self.conn.execute("UPDATE evidence SET finding_id = ? WHERE id = ?", (finding_id, evidence_id))
 
     def _append_custody(self, c: sqlite3.Connection, evidence_id: int, action: str, actor: str, location: str, note: str) -> None:
         if action not in CUSTODY_ACTIONS:
@@ -448,3 +514,267 @@ class Database:
         if digest != row["sha256"]:
             return False, f"hash mismatch: recorded {row['sha256'][:16]}…, now {digest[:16]}…"
         return True, "hash matches"
+
+    # -- projects (Milestone 4) ---------------------------------------------
+    PROJECT_FIELDS = ("name", "client", "description", "authorization_ref", "authorized_by", "start_date", "end_date")
+
+    def update_project(self, project_id: int, **fields: Any) -> None:
+        values = {k: v for k, v in fields.items() if k in self.PROJECT_FIELDS}
+        if not values:
+            return
+        if "name" in values and not str(values["name"]).strip():
+            raise ValueError("project name is required")
+        sets = ", ".join(f"{k} = ?" for k in values)
+        self.conn.execute(f"UPDATE projects SET {sets}, updated_at = ? WHERE id = ?",
+                          (*values.values(), utcnow(), project_id))
+        self.log("project.update", str(project_id), project_id=project_id, fields=sorted(values))
+
+    def project_folder(self, project_id: int, area: str | None = None) -> Path:
+        return paths.project_dir(self.project(project_id)["uuid"], area)
+
+    # -- assets and services -------------------------------------------------
+    def upsert_asset(self, project_id: int, kind: str, value: str, hostname: str = "", os_name: str = "",
+                     notes: str = "") -> int:
+        now = utcnow()
+        row = self.conn.execute("SELECT id, hostname, os, notes FROM assets WHERE project_id = ? AND kind = ? AND value = ?",
+                                (project_id, kind, value)).fetchone()
+        if row:
+            self.conn.execute(
+                "UPDATE assets SET hostname = ?, os = ?, notes = ?, last_seen = ? WHERE id = ?",
+                (hostname or row["hostname"], os_name or row["os"], notes or row["notes"], now, row["id"]))
+            return row["id"]
+        cur = self.conn.execute(
+            "INSERT INTO assets (project_id, kind, value, hostname, os, notes, first_seen, last_seen) VALUES (?,?,?,?,?,?,?,?)",
+            (project_id, kind, value, hostname, os_name, notes, now, now))
+        return cur.lastrowid
+
+    def upsert_service(self, asset_id: int, port: int, protocol: str, state: str = "open", name: str = "",
+                       product: str = "", version: str = "") -> None:
+        self.conn.execute(
+            "INSERT INTO services (asset_id, port, protocol, state, name, product, version) VALUES (?,?,?,?,?,?,?)"
+            " ON CONFLICT (asset_id, port, protocol) DO UPDATE SET state = excluded.state,"
+            " name = CASE WHEN excluded.name != '' THEN excluded.name ELSE services.name END,"
+            " product = CASE WHEN excluded.product != '' THEN excluded.product ELSE services.product END,"
+            " version = CASE WHEN excluded.version != '' THEN excluded.version ELSE services.version END",
+            (asset_id, port, protocol, state, name, product, version))
+
+    def assets(self, project_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT a.*, (SELECT COUNT(*) FROM services s WHERE s.asset_id = a.id AND s.state = 'open') AS open_ports"
+            " FROM assets a WHERE project_id = ? ORDER BY kind, value", (project_id,)).fetchall()
+
+    def services(self, asset_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM services WHERE asset_id = ? ORDER BY protocol, port", (asset_id,)).fetchall()
+
+    def asset_by_value(self, project_id: int, value: str) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM assets WHERE project_id = ? AND (value = ? OR hostname = ?) ORDER BY id LIMIT 1",
+                                 (project_id, value, value)).fetchone()
+
+    # -- scan runs ---------------------------------------------------------
+    def start_scan_run(self, project_id: int, tool_id: str, profile: str, argv: list[str], targets: list[str],
+                       output_path: str) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO scan_runs (project_id, tool_id, profile, argv_json, targets_json, started_at, output_path, status)"
+            " VALUES (?,?,?,?,?,?,?, 'running')",
+            (project_id, tool_id, profile, json.dumps(argv), json.dumps(targets), utcnow(), output_path))
+        self.log("scan.start", profile, project_id=project_id, targets=targets, argv=argv)
+        return cur.lastrowid
+
+    def finish_scan_run(self, run_id: int, exit_code: int | None, status: str, summary: str = "") -> None:
+        row = self.conn.execute("SELECT * FROM scan_runs WHERE id = ?", (run_id,)).fetchone()
+        digest = None
+        if row["output_path"] and Path(row["output_path"]).is_file():
+            digest, _ = sha256_file(Path(row["output_path"]))
+        self.conn.execute(
+            "UPDATE scan_runs SET finished_at = ?, exit_code = ?, status = ?, summary = ?, output_sha256 = ? WHERE id = ?",
+            (utcnow(), exit_code, status, summary, digest, run_id))
+        self.log("scan.finish", row["profile"], outcome="ok" if status == "finished" else status,
+                 project_id=row["project_id"], exit_code=exit_code, summary=summary, sha256=digest)
+
+    def scan_runs(self, project_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM scan_runs WHERE project_id = ? ORDER BY id DESC", (project_id,)).fetchall()
+
+    def scan_run(self, run_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM scan_runs WHERE id = ?", (run_id,)).fetchone()
+
+    # -- findings (Milestone 4) ----------------------------------------------
+    FINDING_FIELDS = ("title", "severity", "asset_id", "cvss_vector", "cvss_score", "status", "description", "impact",
+                      "remediation")
+    FINDING_STATUSES = ("open", "confirmed", "remediated", "accepted", "false_positive")
+
+    def finding(self, finding_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM findings WHERE id = ?", (finding_id,)).fetchone()
+
+    def finding_by_source(self, project_id: int, source_ref: str) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM findings WHERE project_id = ? AND source_ref = ?",
+                                 (project_id, source_ref)).fetchone()
+
+    def update_finding(self, finding_id: int, references: list[str] | None = None,
+                       attack_ids: list[str] | None = None, **fields: Any) -> None:
+        values = {k: v for k, v in fields.items() if k in self.FINDING_FIELDS}
+        if "severity" in values and values["severity"] not in SEVERITIES:
+            raise ValueError(f"unknown severity {values['severity']!r}")
+        if "status" in values and values["status"] not in self.FINDING_STATUSES:
+            raise ValueError(f"unknown status {values['status']!r}")
+        if references is not None:
+            values["references_json"] = json.dumps(references)
+        if attack_ids is not None:
+            values["attack_ids_json"] = json.dumps(attack_ids)
+        if not values:
+            return
+        sets = ", ".join(f"{k} = ?" for k in values)
+        self.conn.execute(f"UPDATE findings SET {sets}, updated_at = ? WHERE id = ?", (*values.values(), utcnow(), finding_id))
+        row = self.finding(finding_id)
+        self.log("finding.update", row["title"], project_id=row["project_id"], fields=sorted(values))
+
+    def delete_finding(self, finding_id: int) -> None:
+        row = self.finding(finding_id)
+        if row:
+            self.conn.execute("DELETE FROM findings WHERE id = ?", (finding_id,))
+            self.log("finding.delete", row["title"], project_id=row["project_id"])
+
+    # -- rules of engagement -------------------------------------------------
+    def add_roe(self, project_id: int, document: Path, valid_from: str, valid_to: str,
+                emergency_contact: str = "", restrictions: str = "") -> int:
+        if valid_to < valid_from:
+            raise ValueError("the RoE ends before it starts")
+        eid = self.add_evidence(project_id, document, "Rules of Engagement", kind="roe")
+        ev = self.evidence_item(eid)
+        cur = self.conn.execute(
+            "INSERT INTO rules_of_engagement (project_id, document_path, document_sha256, valid_from, valid_to,"
+            " emergency_contact, restrictions, created_at) VALUES (?,?,?,?,?,?,?,?)",
+            (project_id, ev["path"], ev["sha256"], valid_from, valid_to, emergency_contact, restrictions, utcnow()))
+        self.log("roe.add", Path(document).name, project_id=project_id, valid_from=valid_from, valid_to=valid_to,
+                 sha256=ev["sha256"])
+        return cur.lastrowid
+
+    def roe_documents(self, project_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM rules_of_engagement WHERE project_id = ? ORDER BY id DESC",
+                                 (project_id,)).fetchall()
+
+    def active_roe(self, project_id: int, day: str | None = None) -> sqlite3.Row | None:
+        day = day or datetime.now(timezone.utc).date().isoformat()
+        return self.conn.execute(
+            "SELECT * FROM rules_of_engagement WHERE project_id = ? AND valid_from <= ? AND valid_to >= ?"
+            " ORDER BY id DESC LIMIT 1", (project_id, day, day)).fetchone()
+
+    # -- campaigns -----------------------------------------------------------
+    CAMPAIGN_STATUSES = ("planned", "running", "completed", "aborted")
+    TECHNIQUE_STATUSES = ("planned", "executed", "detected", "prevented", "skipped")
+
+    def create_campaign(self, project_id: int, name: str, objective: str = "") -> int:
+        if not name.strip():
+            raise ValueError("campaign name is required")
+        cur = self.conn.execute("INSERT INTO campaigns (project_id, name, objective, created_at) VALUES (?,?,?,?)",
+                                (project_id, name.strip(), objective, utcnow()))
+        self.log("campaign.create", name, project_id=project_id)
+        return cur.lastrowid
+
+    def campaigns(self, project_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM campaigns WHERE project_id = ? ORDER BY id", (project_id,)).fetchall()
+
+    def campaign(self, campaign_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM campaigns WHERE id = ?", (campaign_id,)).fetchone()
+
+    def set_campaign_status(self, campaign_id: int, status: str) -> None:
+        if status not in self.CAMPAIGN_STATUSES:
+            raise ValueError(f"unknown campaign status {status!r}")
+        self.conn.execute("UPDATE campaigns SET status = ? WHERE id = ?", (status, campaign_id))
+        c = self.campaign(campaign_id)
+        self.log("campaign.status", c["name"], project_id=c["project_id"], status=status)
+
+    def add_technique(self, campaign_id: int, attack_id: str, tactic: str, technique_name: str = "",
+                      target: str = "", source: str = "manual", status: str = "planned",
+                      notes: str = "", executed_at: str | None = None) -> int | None:
+        if status not in self.TECHNIQUE_STATUSES:
+            raise ValueError(f"unknown technique status {status!r}")
+        cur = self.conn.execute(
+            "INSERT OR IGNORE INTO campaign_techniques (campaign_id, attack_id, tactic, technique_name, target, source,"
+            " status, notes, executed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            (campaign_id, attack_id, tactic, technique_name, target, source, status, notes, executed_at))
+        if cur.rowcount:
+            c = self.campaign(campaign_id)
+            self.log("campaign.technique.add", attack_id, project_id=c["project_id"], campaign=c["name"], source=source)
+            return cur.lastrowid
+        return None
+
+    def update_technique(self, technique_row_id: int, status: str | None = None, notes: str | None = None,
+                         atomic_tests: list[str] | None = None) -> None:
+        row = self.conn.execute("SELECT * FROM campaign_techniques WHERE id = ?", (technique_row_id,)).fetchone()
+        if status is not None:
+            if status not in self.TECHNIQUE_STATUSES:
+                raise ValueError(f"unknown technique status {status!r}")
+            executed = row["executed_at"] or (utcnow() if status in ("executed", "detected", "prevented") else None)
+            self.conn.execute("UPDATE campaign_techniques SET status = ?, executed_at = ? WHERE id = ?",
+                              (status, executed, technique_row_id))
+        if notes is not None:
+            self.conn.execute("UPDATE campaign_techniques SET notes = ? WHERE id = ?", (notes, technique_row_id))
+        if atomic_tests is not None:
+            self.conn.execute("UPDATE campaign_techniques SET atomic_tests_json = ? WHERE id = ?",
+                              (json.dumps(atomic_tests), technique_row_id))
+        c = self.campaign(row["campaign_id"])
+        self.log("campaign.technique.update", row["attack_id"], project_id=c["project_id"], status=status)
+
+    def remove_technique(self, technique_row_id: int) -> None:
+        self.conn.execute("DELETE FROM campaign_techniques WHERE id = ?", (technique_row_id,))
+
+    def techniques(self, campaign_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM campaign_techniques WHERE campaign_id = ? ORDER BY tactic, attack_id",
+                                 (campaign_id,)).fetchall()
+
+    # -- timeline ------------------------------------------------------------
+    def add_timeline_events(self, project_id: int, events: list[dict], evidence_id: int | None = None) -> int:
+        with self.tx() as c:
+            c.executemany(
+                "INSERT INTO timeline_events (project_id, ts, source, description, evidence_id, kind, artifact)"
+                " VALUES (?,?,?,?,?,?,?)",
+                [(project_id, e["ts"], e.get("source", ""), e.get("description", ""), evidence_id,
+                  e.get("kind", ""), e.get("artifact", "")) for e in events])
+        self.log("timeline.add", str(len(events)), project_id=project_id, evidence_id=evidence_id)
+        return len(events)
+
+    def timeline(self, project_id: int, search: str = "", limit: int = 5000) -> list[sqlite3.Row]:
+        if search:
+            like = f"%{search}%"
+            return self.conn.execute(
+                "SELECT * FROM timeline_events WHERE project_id = ? AND (description LIKE ? OR artifact LIKE ? OR source LIKE ?)"
+                " ORDER BY ts, id LIMIT ?", (project_id, like, like, like, limit)).fetchall()
+        return self.conn.execute("SELECT * FROM timeline_events WHERE project_id = ? ORDER BY ts, id LIMIT ?",
+                                 (project_id, limit)).fetchall()
+
+    def timeline_count(self, project_id: int) -> int:
+        return self.conn.execute("SELECT COUNT(*) FROM timeline_events WHERE project_id = ?", (project_id,)).fetchone()[0]
+
+    # -- OSINT -----------------------------------------------------------------
+    def add_osint_results(self, project_id: int, results: list[dict]) -> int:
+        """Store collector results; duplicates (same source, type, value) are kept once. Returns rows added."""
+        now = utcnow()
+        added = 0
+        with self.tx() as c:
+            for r in results:
+                cur = c.execute(
+                    "INSERT OR IGNORE INTO osint_results (project_id, source, query, result_type, value, raw_json,"
+                    " collected_at, in_scope) VALUES (?,?,?,?,?,?,?,?)",
+                    (project_id, r["source"], r["query"], r["result_type"], r["value"],
+                     json.dumps(r.get("raw", {}), default=str), now, int(r.get("in_scope", True))))
+                added += cur.rowcount
+        return added
+
+    def osint_results(self, project_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM osint_results WHERE project_id = ? ORDER BY result_type, value",
+                                 (project_id,)).fetchall()
+
+    # -- reports ---------------------------------------------------------------
+    def add_report(self, project_id: int, path: Path) -> int:
+        digest, _ = sha256_file(path)
+        cur = self.conn.execute("INSERT INTO reports (project_id, path, sha256, created_at) VALUES (?,?,?,?)",
+                                (project_id, str(path), digest, utcnow()))
+        self.log("report.generate", Path(path).name, project_id=project_id, sha256=digest)
+        return cur.lastrowid
+
+    def reports(self, project_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM reports WHERE project_id = ? ORDER BY id DESC", (project_id,)).fetchall()
+
+    def activity(self, project_id: int, limit: int = 500) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM activity_log WHERE project_id = ? ORDER BY id LIMIT ?",
+                                 (project_id, limit)).fetchall()

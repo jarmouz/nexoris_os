@@ -83,3 +83,32 @@ def release_cli() -> tuple[str, ...]:
         return (str(RELEASE_CLI),)
     import sys
     return (sys.executable, "-m", "nexoris_cc.release")
+
+
+#: Per-project file areas (scan output, evidence copies, reports, exports, analysis output).
+PROJECT_AREAS = ("scans", "evidence", "reports", "exports", "analysis")
+
+
+def project_dir(project_uuid: str, area: str | None = None) -> Path:
+    """Private directory of one project, created on demand (mode 0700)."""
+    import uuid as _uuid
+    _uuid.UUID(project_uuid)  # never build a path from anything but a UUID
+    base = data_dir() / "projects" / project_uuid
+    if area is not None:
+        if area not in PROJECT_AREAS:
+            raise ValueError(f"unknown project area {area!r}")
+        base = base / area
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return base
+
+
+#: ATT&CK knowledge base shipped with the Control Center (or the checkout copy).
+SYSTEM_DATA_DIR = Path("/usr/share/nexoris/data")
+_REPO_DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+
+
+def app_data(name: str) -> Path:
+    for base in (SYSTEM_DATA_DIR, _REPO_DATA_DIR):
+        if (base / name).exists():
+            return base / name
+    return _REPO_DATA_DIR / name

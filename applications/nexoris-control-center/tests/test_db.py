@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import stat
 
@@ -78,10 +79,28 @@ def test_chain_of_custody_detects_tampering(db, tmp_path):
     ok, why = db.verify_custody_chain(eid)
     assert not ok and "does not match" in why
 
-    # Evidence modified on disk.
-    ev.write_bytes(b"tampered")
+    # The stored copy is read-only and independent of the original.
+    stored = Path(db.evidence_item(eid)["path"])
+    assert stored != ev.resolve() and stored.stat().st_mode & 0o777 == 0o400
+    ev.write_bytes(b"original changed")
+    assert db.verify_evidence_file(eid)[0] is True
+
+    # The stored copy modified on disk.
+    stored.chmod(0o600)
+    stored.write_bytes(b"tampered")
     ok, why = db.verify_evidence_file(eid)
     assert not ok and "mismatch" in why
+
+
+def test_evidence_hashed_in_place(db, tmp_path):
+    pid = db.create_project("Case 9", "dfir")
+    img = tmp_path / "big.img"
+    img.write_bytes(b"x" * 10000)
+    eid = db.add_evidence(pid, img, "disk", store=False)
+    row = db.evidence_item(eid)
+    assert row["path"] == str(img.resolve()) and row["stored"] == 0
+    img.write_bytes(b"y")
+    assert db.verify_evidence_file(eid)[0] is False
 
 
 def test_custody_deletion_breaks_chain(db, tmp_path):

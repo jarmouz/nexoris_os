@@ -144,3 +144,33 @@ class Scope:
 
     def is_allowed(self, target: str) -> bool:
         return self.check(target)[0]
+
+    # -- networks (scan targets given as CIDR) ---------------------------------
+    def check_network(self, network: str) -> tuple[bool, str, list[str]]:
+        """Is every address of ``network`` in scope?
+
+        Returns (allowed, reason, exclusions): a network is allowed when one in-scope
+        ip/cidr entry contains it entirely; excluded entries that overlap it are
+        returned so the scanner can be told to skip them (nmap ``--exclude``).
+        A network that *is* inside an exclusion is refused.
+        """
+        try:
+            net = ipaddress.ip_network(network, strict=False)
+        except ValueError:
+            return False, f"invalid network {network!r}", []
+        container = None
+        for entry in self.entries:
+            if entry.in_scope and entry.kind in ("ip", "cidr") and entry.network.version == net.version \
+                    and net.subnet_of(entry.network):  # type: ignore[arg-type]
+                container = entry
+                break
+        if container is None:
+            return False, "not entirely inside one in-scope range", []
+        exclusions = []
+        for entry in self.entries:
+            if not entry.in_scope and entry.kind in ("ip", "cidr") and entry.network.version == net.version \
+                    and entry.network.overlaps(net):  # type: ignore[arg-type]
+                if net.subnet_of(entry.network):  # type: ignore[arg-type]
+                    return False, f"explicitly excluded by {entry.value}", []
+                exclusions.append(entry.value)
+        return True, f"included by {container.value}", exclusions

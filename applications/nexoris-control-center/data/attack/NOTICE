@@ -1,0 +1,6 @@
+enterprise-attack.json is derived from MITRE ATT&CK® Enterprise, version 20.1
+(https://github.com/mitre-attack/attack-stix-data), built by scripts/data/build_attack_kb.py.
+
+© The MITRE Corporation. This work is reproduced and distributed with the permission of
+The MITRE Corporation. ATT&CK® is a registered trademark of The MITRE Corporation.
+Terms of use: https://attack.mitre.org/resources/legal-and-branding/terms-of-use/
