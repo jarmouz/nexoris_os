@@ -122,7 +122,17 @@ def build_control_center(work: Path) -> Package:
     p.add(APP / "helper/nexoris-helper", "/usr/libexec/nexoris/nexoris-helper", 0o755)
     p.add(APP / "data/org.nexoris.helper.policy", "/usr/share/polkit-1/actions/org.nexoris.helper.policy")
     p.add(APP / "data/org.nexoris.ControlCenter.desktop", "/usr/share/applications/org.nexoris.ControlCenter.desktop")
-    p.add(BRAND / "logo/nexoris-mark.svg", "/usr/share/icons/hicolor/scalable/apps/nexoris-control-center.svg")
+    p.write("/usr/bin/nexoris-welcome",
+            "#!/usr/bin/python3\nimport sys\nfrom nexoris_cc.welcome import main\nsys.exit(main())\n", 0o755)
+    p.add(APP / "data/org.nexoris.Welcome.desktop", "/usr/share/applications/org.nexoris.Welcome.desktop")
+    p.add(APP / "data/nexoris-welcome-autostart.desktop", "/etc/xdg/autostart/org.nexoris.Welcome.desktop",
+          conffile=True)
+    # NEXORIS Welcome replaces KDE's Welcome Center, which a kded module starts at first login.
+    p.add(APP / "data/kded6rc", "/etc/xdg/kded6rc", conffile=True)
+    for icon in sorted((BRAND / "icons/apps").glob("*.svg")):
+        p.add(icon, f"/usr/share/icons/hicolor/scalable/apps/{icon.name}")
+    for icon in sorted((BRAND / "icons/nav").glob("*.svg")):
+        p.add(icon, f"/usr/share/nexoris/icons/nav/{icon.name}")
     for f in sorted((REPO / "tools/catalog").glob("*.yaml")):
         p.add(f, f"/usr/share/nexoris/catalog/{f.name}")
     p.script("postinst", """

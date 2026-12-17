@@ -189,6 +189,28 @@ def failed_units() -> Status:
     return Status(True, "All units OK")
 
 
+SECURE_BOOT_VAR = "SecureBoot-8be4df61-93ca-11d2-aa0d-e98c2b5ad6e8"
+
+
+def secure_boot_status(sys_root: Path = Path("/sys")) -> Status:
+    """UEFI Secure Boot state from the (world-readable) SecureBoot EFI variable."""
+    efi = sys_root / "firmware/efi"
+    if not efi.is_dir():
+        return Status(None, "Legacy BIOS", "booted without UEFI: Secure Boot does not apply")
+    try:
+        data = (efi / "efivars" / SECURE_BOOT_VAR).read_bytes()
+    except OSError:
+        return Status(None, "Unknown", "SecureBoot variable not readable")
+    # efivarfs: 4 bytes of attributes, then the value (1 byte).
+    if len(data) >= 5 and data[4] == 1:
+        return Status(True, "Enabled", "UEFI Secure Boot is enforcing signed boot loaders and kernels")
+    return Status(False, "Disabled", "UEFI firmware with Secure Boot off")
+
+
+def is_live_session(run: Path = Path("/run")) -> bool:
+    return (run / "live").is_dir()
+
+
 UPDATE_STAMP = Path("/var/lib/apt/periodic/update-success-stamp")
 
 

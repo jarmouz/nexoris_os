@@ -374,3 +374,25 @@ def test_sddm_theme_renders_and_reports_failed_login(branding_root, tmp_path):
     # The sign-in button's cyan-to-blue gradient is drawn inside the centred card.
     button = [img.getpixel((x, y)) for x in range(470, 810, 20) for y in range(500, 580, 4)]
     assert any(b > 200 and g > 150 and r < 80 for r, g, b in button)
+
+
+def test_welcome_replaces_kde_welcome_center(debs):
+    import configparser
+    files = contents(debs["nexoris-control-center"])
+    for path in ("/usr/bin/nexoris-welcome", "/usr/share/applications/org.nexoris.Welcome.desktop",
+                 "/etc/xdg/autostart/org.nexoris.Welcome.desktop", "/etc/xdg/kded6rc",
+                 "/usr/share/icons/hicolor/scalable/apps/nexoris-welcome.svg",
+                 "/usr/share/icons/hicolor/scalable/apps/nexoris-installer.svg",
+                 "/usr/share/nexoris/icons/nav/dashboard.svg"):
+        assert path in files, path
+    conffiles = subprocess.run(["dpkg-deb", "-I", str(debs["nexoris-control-center"]), "conffiles"],
+                               capture_output=True, text=True).stdout
+    assert "/etc/xdg/kded6rc" in conffiles and "/etc/xdg/autostart/org.nexoris.Welcome.desktop" in conffiles
+    root = Path(subprocess.run(["mktemp", "-d"], capture_output=True, text=True).stdout.strip())
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-control-center"]), str(root)], check=True)
+    kded = configparser.ConfigParser()
+    kded.read(root / "etc/xdg/kded6rc")
+    assert kded["Module-plasma-welcome"]["autoload"] == "false"
+    auto = (root / "etc/xdg/autostart/org.nexoris.Welcome.desktop").read_text()
+    assert "Exec=nexoris-welcome --autostart" in auto
+    shutil.rmtree(root)

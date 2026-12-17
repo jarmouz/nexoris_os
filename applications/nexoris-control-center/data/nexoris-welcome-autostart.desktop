@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORIS Welcome
+Comment=Shows the NEXORIS welcome window at login until it is turned off
+Exec=nexoris-welcome --autostart
+Icon=nexoris
+Terminal=false
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

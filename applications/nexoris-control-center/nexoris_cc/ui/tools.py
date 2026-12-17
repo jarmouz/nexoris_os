@@ -107,7 +107,8 @@ class ToolsPage(QWidget):
         dlay.setContentsMargins(0, 0, 0, 0)
         self.info = QTextBrowser()
         self.info.setOpenExternalLinks(True)
-        dlay.addWidget(self.info, 1)
+        self.info.document().setDefaultStyleSheet(f"a {{ color: {TOKENS['cyan']}; text-decoration: none; }}")
+        dlay.addWidget(self.info, 3)
         buttons = QHBoxLayout()
         self.install_btn = QPushButton("Install")
         self.install_btn.setObjectName("Primary")
@@ -128,7 +129,7 @@ class ToolsPage(QWidget):
         self.console.setObjectName("Console")
         self.console.setMaximumBlockCount(5000)
         self.console.setPlaceholderText("Command output appears here.")
-        dlay.addWidget(self.console, 1)
+        dlay.addWidget(self.console, 2)
         split.addWidget(detail)
         split.setSizes([230, 700, 440])
 

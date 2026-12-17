@@ -114,3 +114,9 @@ def test_tool_manager_update_check_and_details(app, window, catalog, monkeypatch
     assert "Latest version" in text and "update available: 1.1" in text
     assert "Provenance" in text and "PyPI project semgrep" in text
     assert "Dependencies" in text and "pipx" in text
+
+
+def test_navigation_has_nexoris_icons(app, window):
+    from nexoris_cc.ui.main_window import NAV
+    for row, (key, _label) in enumerate(NAV):
+        assert not window.nav.item(row).icon().isNull(), key

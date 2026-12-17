@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to NEXORIS OS
+Comment=Responsible use, system security status and first steps
+Exec=nexoris-welcome
+Icon=nexoris-welcome
+Terminal=false
+Categories=System;Security;
+StartupNotify=true
+StartupWMClass=nexoris-welcome

@@ -63,6 +63,16 @@ def user_bin_dirs() -> list[Path]:
     return dirs
 
 
+#: Control Center navigation icons (installed, or the branding sources in a checkout).
+SYSTEM_NAV_ICONS = Path("/usr/share/nexoris/icons/nav")
+_REPO_NAV_ICONS = Path(__file__).resolve().parents[3] / "config" / "branding" / "icons" / "nav"
+
+
+def nav_icon(name: str) -> Path:
+    base = SYSTEM_NAV_ICONS if SYSTEM_NAV_ICONS.is_dir() else _REPO_NAV_ICONS
+    return base / f"{name}.svg"
+
+
 HELPER_PATH = Path("/usr/libexec/nexoris/nexoris-helper")
 RELEASE_CLI = Path("/usr/bin/nexoris-release")
 

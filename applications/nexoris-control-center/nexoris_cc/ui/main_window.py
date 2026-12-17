@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from nexoris_cc import APP_NAME, __version__
+from nexoris_cc import APP_NAME, __version__, paths
 from nexoris_cc.catalog import Catalog
 from nexoris_cc.db import Database
 from nexoris_cc.ui.dashboard import DashboardPage
@@ -75,6 +75,9 @@ class MainWindow(QMainWindow):
         for key, label in NAV:
             item = QListWidgetItem(label)
             item.setData(Qt.UserRole, key)
+            icon = paths.nav_icon(key)
+            if icon.is_file():
+                item.setIcon(QIcon(str(icon)))
             self.nav.addItem(item)
         slay.addWidget(self.nav, 1)
         footer = QLabel(f"v{__version__} · Master the Cyber Domain")

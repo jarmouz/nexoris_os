@@ -1,0 +1,5 @@
+# /etc/xdg/kded6rc — NEXORIS OS
+# KDE's Welcome Center (plasma-welcome, a dependency of plasma-desktop) is started
+# at first login by this kded module. NEXORIS Welcome (nexoris-welcome) replaces it.
+[Module-plasma-welcome]
+autoload=false
