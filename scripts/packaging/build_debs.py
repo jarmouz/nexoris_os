@@ -352,6 +352,8 @@ def build_installer(work: Path) -> Package:
     # Extra installer jobs, found through modules-search (/usr/lib/calamares/modules).
     for desc in sorted((INSTALLER / "modules-local").glob("*/module.desc")):
         p.add(desc, f"/usr/lib/calamares/modules/{desc.parent.name}/module.desc")
+    # live-config component: keeps the live session's screen on and unlocked during installs.
+    p.add(INSTALLER / "live-config/2100-nexoris-session", "/usr/lib/live/config/2100-nexoris-session", 0o755)
     p.add(INSTALLER / "bin/nexoris-efi-fallback", "/usr/lib/nexoris/installer/nexoris-efi-fallback", 0o755)
     p.add(INSTALLER / "desktop/org.nexoris.Installer.desktop", "/usr/share/applications/org.nexoris.Installer.desktop")
     p.add(INSTALLER / "desktop/nexoris-installer-icon.desktop", "/etc/xdg/autostart/nexoris-installer-icon.desktop",
@@ -372,7 +374,7 @@ if [ "$1" = remove ] || [ "$1" = abort-install ] || [ "$1" = disappear ]; then
 {removes}
 fi
 """)
-    p.control(["calamares (>= 3.3)", "calamares-settings-debian", "pkexec", "sudo", "x11-xserver-utils", "libkf6config-bin",
+    p.control(["calamares (>= 3.3)", "calamares-settings-debian", "pkexec", "sudo", "x11-xserver-utils",
                "xdg-user-dirs", "dpkg (>= 1.19)"],
               "NEXORIS OS installer configuration\n"
               " Calamares settings, NEXORIS branding and the \"Install NEXORIS OS\" launcher\n"

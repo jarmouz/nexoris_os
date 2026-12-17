@@ -286,3 +286,41 @@ def test_installer_sets_up_shim_fallback_after_bootloader(installer_root, debs):
     script = (REPO / "config/installer/bin/nexoris-efi-fallback").read_text()
     assert "--force-extra-removable" in script and "--uefi-secure-boot" in script and "--no-nvram" in script
     assert "force_efi_extra_removable boolean true" in script
+
+
+def test_installer_live_session_never_locks(debs, tmp_path):
+    """The live-config component writes no-lock/no-blank settings before the session starts.
+
+    Writing them from an autostart entry was too late: kscreenlocker had already read
+    its configuration and locked the live session after 5 minutes.
+    """
+    component = "/usr/lib/live/config/2100-nexoris-session"
+    files = contents(debs["nexoris-installer"])
+    assert files[component][0] == "-rwxr-xr-x"
+    root = tmp_path / "pkg"
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-installer"]), str(root)], check=True)
+    script = (root / component.lstrip("/")).read_text()
+    # Run it against a fake system: stub live-config's helper library and chown.
+    fake = tmp_path / "fake"
+    (fake / "home/nexoris").mkdir(parents=True)
+    (fake / "state").mkdir()
+    (tmp_path / "config.sh").write_text("component_was_executed() { [ -e \"$STATE/$1\" ]; }\n")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/chown").write_text("#!/bin/sh\nexit 0\n")
+    (tmp_path / "bin/chown").chmod(0o755)
+    script = (script.replace("/usr/lib/live/config.sh", str(tmp_path / "config.sh"))
+              .replace('"/home/${LIVE_USERNAME}', f'"{fake}/home/${{LIVE_USERNAME}}')
+              .replace("/var/lib/live/config/", "$STATE/"))
+    env = {"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", "STATE": str(fake / "state"),
+           "LIVE_CONFIG_CMDLINE": "boot=live username=nexoris"}
+    subprocess.run(["sh", "-c", script], env=env, check=True, capture_output=True)
+    config = fake / "home/nexoris/.config"
+    assert "Autolock=false" in (config / "kscreenlockerrc").read_text()
+    powerdevil = (config / "powerdevilrc").read_text()
+    for profile in ("AC", "Battery", "LowBattery"):
+        assert f"[{profile}][Display]\nDimDisplayWhenIdle=false\nTurnOffDisplayWhenIdle=false" in powerdevil
+        assert f"[{profile}][SuspendAndShutdown]\nAutoSuspendAction=0" in powerdevil
+    assert (fake / "state/nexoris-session").exists()
+    # The autostart helper no longer tries to change these settings itself.
+    helper = (root / "usr/bin/nexoris-installer-desktop-icon").read_text()
+    assert "kwriteconfig6" not in helper

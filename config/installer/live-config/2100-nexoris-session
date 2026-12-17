@@ -1,0 +1,76 @@
+#!/bin/sh
+
+. /usr/lib/live/config.sh
+
+## NEXORIS OS live-config component: keep the live session's screen on and
+## unlocked, so a long installation is not hidden behind a lock screen whose
+## password the user was never shown.
+##
+## It runs at boot, before the desktop session starts: the KDE screen locker
+## and power management read their settings once at session start, so writing
+## them from an autostart entry (as earlier builds did) came too late and the
+## screen still locked after 5 minutes.  live-config components only run in
+## the live system, and the nexoris-installer package that ships this file is
+## removed from installed systems, whose locking stays as configured.
+
+Cmdline ()
+{
+	for _PARAMETER in ${LIVE_CONFIG_CMDLINE}
+	do
+		case "${_PARAMETER}" in
+			live-config.username=*|username=*)
+				LIVE_USERNAME="${_PARAMETER#*username=}"
+				;;
+		esac
+	done
+}
+
+Init ()
+{
+	if component_was_executed "nexoris-session"
+	then
+		exit 0
+	fi
+
+	echo -n " nexoris-session"
+}
+
+Config ()
+{
+	_CONFIG="/home/${LIVE_USERNAME}/.config"
+	[ -d "/home/${LIVE_USERNAME}" ] || return 0
+	mkdir -p "${_CONFIG}"
+
+	if [ ! -e "${_CONFIG}/kscreenlockerrc" ]
+	then
+		cat > "${_CONFIG}/kscreenlockerrc" << EOT
+[Daemon]
+Autolock=false
+LockOnResume=false
+EOT
+	fi
+
+	if [ ! -e "${_CONFIG}/powerdevilrc" ]
+	then
+		for _PROFILE in AC Battery LowBattery
+		do
+			cat << EOT
+[${_PROFILE}][Display]
+DimDisplayWhenIdle=false
+TurnOffDisplayWhenIdle=false
+
+[${_PROFILE}][SuspendAndShutdown]
+AutoSuspendAction=0
+
+EOT
+		done > "${_CONFIG}/powerdevilrc"
+	fi
+
+	chown -R "${LIVE_USERNAME}:${LIVE_USERNAME}" "${_CONFIG}"
+
+	touch /var/lib/live/config/nexoris-session
+}
+
+Cmdline
+Init
+Config

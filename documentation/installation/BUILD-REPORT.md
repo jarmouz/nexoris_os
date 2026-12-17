@@ -104,7 +104,26 @@ Wireshark/tshark 4.4.19, John 1.9.0, Hydra 9.5, masscan 1.3.2, gobuster 3.6.0, f
 0.12.0, recon-ng 5.1.2, YARA 4.5.2, Sleuth Kit 4.12.1, Plaso 20241006, testssl.sh 3.2.1, Podman 5.4.2,
 Docker 26.1.5. Docker is installed but not running; nothing listens on the network. The Control Center's
 detection code reports **39 of 82** catalog tools installed (Core: 17).
-OFFENSIVE_BOOT_RESULTS
+
+Boot tests of the Offensive ISO (`boot_test.py`, QEMU TCG, 22-minute runs):
+
+| Firmware | Result | Observed |
+|---|---|---|
+| UEFI, Secure Boot enforced | **PASS** | NEXORIS GRUB menu ("NEXORIS OS Live (amd64)"), Plymouth NEXORIS splash, live desktop with the *Install NEXORIS OS* icon at +240 s |
+| Legacy BIOS | **PASS** | NEXORIS ISOLINUX menu, live desktop at +240 s |
+
+In both runs the screen went black from +600 s onward. Investigation (live VM, serial console):
+`kscreenlocker_greet` started 5 minutes into the session although the live session's
+`kscreenlockerrc` said `Autolock=false` — the autostart entry wrote the setting after the screen
+locker had read its configuration. The settings are now written at boot by a live-config component
+(`/usr/lib/live/config/2100-nexoris-session`), before the session starts. Verified in the same VM by
+running the component and restarting the session: after 12 minutes no screen locker, display on.
+The ISOs in this report still contain the old autostart approach (B10).
+
+| | |
+|---|---|
+| ![](screenshots/offensive-boot-menu-bios.png) | ![](screenshots/offensive-live-desktop-bios.png) |
+| ![](screenshots/live-session-unlocked-12min.png) | *live session 12 min after login with the boot-time settings* |
 
 ## Defects found by these tests and fixed
 
@@ -115,7 +134,7 @@ OFFENSIVE_BOOT_RESULTS
 | install run 1 | no swap partition on a 40 GB disk: Calamares only adds swap when disk > requiredStorage + 2.1 GiB + swap | installer minimum 25 GiB (40 GB stays the documented minimum); test |
 | install run 1 | root partition labelled `debian` | `partitionLayout` with name `nexoris` |
 | install run 1 | welcome banner unreadable (light text; Calamares runs as root with a light palette) | dark banner card; test checks the pixel background |
-| install run 1 | live session locked the screen and blanked the display during the 35-min install (live password not shown to users) | live-only autostart disables locking/DPMS (not yet observed in a run) |
+| install run 1 | live session locked the screen and blanked the display during the 35-min install (live password not shown to users) | first attempt (autostart) was too late — see Offensive ISO; live-config component writes the settings at boot; verified for 12 min in a live VM; test |
 | disk inspection | `EFI/BOOT/BOOTX64.EFI` was a copy of the Debian-signed GRUB: with Secure Boot and no NVRAM entry (imported VM, moved disk) it would not boot | `nexoris-efi-fallback` installer job: `grub-install --force-extra-removable` (shim there) + debconf answer for upgrades; verified by booting with empty NVRAM |
 | disk inspection | inspector crashed on the ESP (no vfat in the container) and followed SDDM's absolute symlink onto the host | ESP read with mtools; symlink resolved inside the image |
 | VM export | `chpasswd` rejected the documented VM password through the image's pwquality policy | password set pre-hashed |
@@ -128,7 +147,7 @@ OFFENSIVE_BOOT_RESULTS
 - VMware Workstation and VirtualBox themselves (not available here): the OVA/VDI were checked
   structurally and booted in QEMU on the hardware they declare (SATA/AHCI, e1000, EFI) — B4.
 - Legacy BIOS installation, full-disk encryption (LUKS), btrfs/xfs, manual partitioning.
-- The live-session screen-lock/DPMS change (no run lasted long enough after it to observe it).
+- A full ISO rebuilt with the live-config screen-lock fix (verified by applying it in a running live VM, not by a fresh build).
 - Persistence on USB, real hardware, GPU, Wi-Fi firmware; the Professional profile; KVM timings.
 
 ---

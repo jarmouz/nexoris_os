@@ -47,3 +47,4 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | B4 | VMware Workstation and VirtualBox have not been tested by the project yet; the OVA/VDI are validated structurally and booted in QEMU on the hardware they declare (EFI, AHCI, e1000) | manual test cases V-VMW-1, V-VBX-1 |
 | B8 | A full installation test takes ~75 min under TCG; a host restart kills the test VM | run on KVM runners; `vmctl` uses `cache=writeback` so completed guest writes survive |
 | B9 | The ISOs built in Milestone 2 predate the APT update-stamp hook (dashboard index age) | fixed in source; included from the next build |
+| B10 | The ISOs built in Milestone 2 lock the live session's screen after 5 min (settings written too late by an autostart entry); the live password is `live` | fixed in source (live-config component, verified in a live VM); included from the next build |
