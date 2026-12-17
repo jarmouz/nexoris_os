@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install NEXORIS OS
+GenericName=System Installer
+Comment=Install NEXORIS OS on this computer
+Exec=nexoris-install
+Icon=nexoris
+Terminal=false
+Categories=Qt;System;
+Keywords=install;installer;calamares;nexoris;
+StartupWMClass=calamares
+StartupNotify=true

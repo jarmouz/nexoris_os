@@ -6,6 +6,7 @@ Produces, in build/dist/debs/ (or --out):
   nexoris-branding        logo, wallpaper, KDE/Konsole/SDDM themes, os-release identity
   nexoris-hardening       nftables ruleset, sysctl, SSH, auditd, unattended-upgrades, module blacklist
   nexoris-terminal        zsh environment, banner, tmux defaults
+  nexoris-installer       NEXORIS configuration, branding and launcher for the Calamares installer
 
 Uses dpkg-deb only (no debhelper), so it also runs on non-Debian build hosts.
 Output is reproducible: file mtimes are clamped to SOURCE_DATE_EPOCH (defaults to the
@@ -29,6 +30,7 @@ APP = REPO / "applications/nexoris-control-center"
 BRAND = REPO / "config/branding"
 SEC = REPO / "config/security"
 TERM = REPO / "config/system/terminal"
+INSTALLER = REPO / "config/installer"
 
 
 def source_date_epoch() -> int:
@@ -65,6 +67,11 @@ class Package:
         if conffile:
             self.conffiles.append(dest)
 
+    def symlink(self, dest: str, target: str) -> None:
+        link = self.root / dest.lstrip("/")
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target)
+
     def add_tree(self, src: Path, dest: str, pattern: str = "*") -> None:
         for path in sorted(src.rglob(pattern)):
             if path.is_file() and "__pycache__" not in path.parts:
@@ -79,7 +86,7 @@ class Package:
         os.chmod(path, 0o755)
 
     def control(self, depends: list[str], description: str, extra: str = "") -> None:
-        size_kb = sum(f.stat().st_size for f in self.root.rglob("*") if f.is_file()) // 1024 + 1
+        size_kb = sum(f.lstat().st_size for f in self.root.rglob("*") if f.is_file() and not f.is_symlink()) // 1024 + 1
         text = (
             f"Package: {self.name}\nVersion: {VERSION}\nArchitecture: all\nMaintainer: {MAINTAINER}\n"
             f"Installed-Size: {size_kb}\nSection: admin\nPriority: optional\n"
@@ -92,7 +99,7 @@ class Package:
 
     def build(self, out: Path, epoch: int) -> Path:
         for path in [self.root, *self.root.rglob("*")]:
-            if path.is_dir():
+            if path.is_dir() and not path.is_symlink():
                 os.chmod(path, 0o755)
             os.utime(path, (epoch, epoch), follow_symlinks=False)
         deb = out / f"{self.name}_{VERSION}_all.deb"
@@ -173,6 +180,16 @@ def build_branding(work: Path) -> Package:
         preview = Path(tmp) / "preview.png"
         render_png(BRAND / "wallpaper/nexoris-wallpaper.svg", preview, 640, 360)
         p.add(preview, f"{LNF}/contents/previews/preview.png")
+        # Plymouth boot splash (two-step): watermark logo + procedural spinner and prompt assets.
+        ply = "/usr/share/plymouth/themes/nexoris"
+        watermark = Path(tmp) / "watermark.png"
+        render_png(BRAND / "logo/nexoris-wordmark.svg", watermark, 410, 110)
+        p.add(watermark, f"{ply}/watermark.png")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import plymouth_art
+        for img in plymouth_art.write_theme_images(Path(tmp) / "plymouth"):
+            p.add(img, f"{ply}/{img.name}")
+        p.add(BRAND / "plymouth/nexoris.plymouth", f"{ply}/nexoris.plymouth")
         grub = Path(tmp) / "grub.png"
         render_png(BRAND / "wallpaper/nexoris-wallpaper.svg", grub, 1920, 1080)
         p.add(grub, "/usr/share/nexoris/branding/grub-background.png")
@@ -214,12 +231,28 @@ fi
 if [ "$1" = configure ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q /usr/share/icons/hicolor || true
 fi
+# Boot splash: select the NEXORIS theme on first installation only, so a theme
+# the administrator chose later survives upgrades. The initramfs is rebuilt by
+# the update-initramfs trigger (DEBIAN/triggers).
+if [ "$1" = configure ] && [ -z "$2" ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme nexoris || true
+fi
 """)
-    p.control(["base-files", "dpkg (>= 1.19)"],
+    p.script("prerm", """
+if [ "$1" = remove ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    if [ "$(plymouth-set-default-theme 2>/dev/null)" = nexoris ]; then
+        plymouth-set-default-theme --reset || true
+    fi
+fi
+""")
+    p.write("/DEBIAN/triggers", "activate-noawait update-initramfs\n")
+    # plymouth is a dependency so it is configured (its plymouthd.conf conffile
+    # installed) before our postinst selects the theme.
+    p.control(["base-files", "dpkg (>= 1.19)", "plymouth", "plymouth-themes"],
               "NEXORIS OS visual identity\n"
               " Logo, wallpaper, KDE colour scheme, Konsole profile, SDDM and GRUB artwork,\n"
               " and the os-release identity (ID=nexoris, ID_LIKE=debian).",
-              extra="Recommends: fonts-inter, fonts-jetbrains-mono, sddm-theme-breeze, plasma-workspace\n")
+              extra="Recommends: fonts-inter, fonts-jetbrains-mono, sddm-theme-breeze, plasma-workspace, plymouth-label\n")
     return p
 
 
@@ -288,11 +321,70 @@ fi
     return p
 
 
+# Debian launcher files hidden while nexoris-installer is installed (live media only).
+INSTALLER_DIVERSIONS = (
+    "/usr/share/applications/calamares-install-debian.desktop",
+    "/etc/xdg/autostart/calamares-desktop-icon.desktop",
+)
+
+
+def build_installer(work: Path) -> Package:
+    p = Package("nexoris-installer", work)
+    cfg = "/usr/share/nexoris/installer"
+    p.add(INSTALLER / "settings.conf", f"{cfg}/settings.conf")
+    for conf in sorted((INSTALLER / "modules").glob("*.conf")):
+        p.add(conf, f"{cfg}/modules/{conf.name}")
+    brand = INSTALLER / "branding/nexoris"
+    for name in ("branding.desc", "show.qml", "stylesheet.qss"):
+        p.add(brand / name, f"{cfg}/branding/nexoris/{name}")
+    with tempfile.TemporaryDirectory() as tmp:
+        for svg, png, w, h in ((BRAND / "logo/nexoris-mark.svg", "nexoris-logo.png", 256, 256),
+                               (brand / "welcome.svg", "nexoris-welcome.png", 860, 260),
+                               (BRAND / "wallpaper/nexoris-wallpaper.svg", "slide-lattice.png", 640, 360)):
+            out = Path(tmp) / png
+            render_png(svg, out, w, h)
+            p.add(out, f"{cfg}/branding/nexoris/{png}")
+    # With -c, Calamares also expects its QML directory inside the config directory.
+    p.symlink(f"{cfg}/qml", "/usr/share/calamares/qml")
+    p.add(INSTALLER / "bin/nexoris-install", "/usr/bin/nexoris-install", 0o755)
+    p.add(INSTALLER / "bin/nexoris-installer-desktop-icon", "/usr/bin/nexoris-installer-desktop-icon", 0o755)
+    # Extra installer jobs, found through modules-search (/usr/lib/calamares/modules).
+    for desc in sorted((INSTALLER / "modules-local").glob("*/module.desc")):
+        p.add(desc, f"/usr/lib/calamares/modules/{desc.parent.name}/module.desc")
+    p.add(INSTALLER / "bin/nexoris-efi-fallback", "/usr/lib/nexoris/installer/nexoris-efi-fallback", 0o755)
+    p.add(INSTALLER / "desktop/org.nexoris.Installer.desktop", "/usr/share/applications/org.nexoris.Installer.desktop")
+    p.add(INSTALLER / "desktop/nexoris-installer-icon.desktop", "/etc/xdg/autostart/nexoris-installer-icon.desktop",
+          conffile=True)
+    p.add(INSTALLER / "README.md", "/usr/share/doc/nexoris-installer/README.md")
+    adds = "\n".join(f"    dpkg-divert --package nexoris-installer --add --rename --divert {f}.nexoris-hidden {f}"
+                     for f in INSTALLER_DIVERSIONS)
+    removes = "\n".join(f"    dpkg-divert --package nexoris-installer --remove --rename --divert {f}.nexoris-hidden {f}"
+                        for f in INSTALLER_DIVERSIONS)
+    # Hide Debian's "Install Debian" launcher and desktop icon; ours replace them.
+    p.script("preinst", f"""
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+{adds}
+fi
+""")
+    p.script("postrm", f"""
+if [ "$1" = remove ] || [ "$1" = abort-install ] || [ "$1" = disappear ]; then
+{removes}
+fi
+""")
+    p.control(["calamares (>= 3.3)", "calamares-settings-debian", "pkexec", "sudo", "x11-xserver-utils", "libkf6config-bin",
+               "xdg-user-dirs", "dpkg (>= 1.19)"],
+              "NEXORIS OS installer configuration\n"
+              " Calamares settings, NEXORIS branding and the \"Install NEXORIS OS\" launcher\n"
+              " for the live system. Removed from the installed system by the installer.")
+    return p
+
+
 BUILDERS = {
     "nexoris-control-center": build_control_center,
     "nexoris-branding": build_branding,
     "nexoris-hardening": build_hardening,
     "nexoris-terminal": build_terminal,
+    "nexoris-installer": build_installer,
 }
 
 

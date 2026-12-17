@@ -40,7 +40,8 @@ def test_required_components_present():
     pkgs = {p for _, p in list_entries()}
     for required in ("kde-plasma-desktop", "sddm", "calamares", "nftables", "apparmor", "auditd", "zsh",
                      "podman", "open-vm-tools", "shim-signed", "grub-efi-amd64-signed", "live-boot",
-                     "nexoris-control-center", "nexoris-hardening", "nexoris-branding", "nexoris-terminal"):
+                     "nexoris-control-center", "nexoris-hardening", "nexoris-branding", "nexoris-terminal",
+                     "nexoris-installer"):
         assert required in pkgs, required
 
 
@@ -166,3 +167,22 @@ def test_identity_hook_rebuilds_etc_os_release(tmp_path):
     assert "ID=nexoris" in result and "ID=debian" not in result
     assert "IMAGE_ID=live" in result and "BUILD_ID=20260101T000000Z" in result
     assert (tmp_path / "etc/issue").read_text().startswith("NEXORIS OS")
+
+
+def test_boot_label_hook_renames_entries(tmp_path):
+    hook = LB / "config/hooks/normal/0600-nexoris-boot-labels.hook.binary"
+    (tmp_path / "boot/grub").mkdir(parents=True)
+    (tmp_path / "isolinux").mkdir()
+    (tmp_path / "boot/grub/grub.cfg").write_text('menuentry "Live system (amd64)" --hotkey=l {\n}\n')
+    (tmp_path / "isolinux/live.cfg").write_text("label live\n\tmenu label ^Live system (amd64)\n")
+    subprocess.run(["sh", str(hook)], cwd=tmp_path, check=True)
+    assert 'menuentry "NEXORIS OS Live (amd64)"' in (tmp_path / "boot/grub/grub.cfg").read_text()
+    assert "^NEXORIS OS Live (amd64)" in (tmp_path / "isolinux/live.cfg").read_text()
+
+
+def test_installer_pool_lists_are_split_by_firmware():
+    """grub-efi-amd64 and grub-pc conflict: each must be downloaded by its own list."""
+    efi = (LB / "config/package-lists/75-installer-pool-efi.list.binary").read_text()
+    bios = (LB / "config/package-lists/76-installer-pool-bios.list.binary").read_text()
+    strip = lambda t: {l.split("#")[0].strip() for l in t.splitlines()} - {""}  # noqa: E731
+    assert strip(efi) == {"grub-efi"} and strip(bios) == {"grub-pc"}

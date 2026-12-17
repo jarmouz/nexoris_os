@@ -7,11 +7,5 @@ fi
 if [ -f /etc/default/useradd ]; then
     sed -i -E 's|^#?[[:space:]]*SHELL=.*|SHELL=/bin/zsh|' /etc/default/useradd
 fi
-# Calamares (calamares-settings-debian) reads its users module from /etc/calamares/modules/users.conf.
-if [ -f /etc/calamares/modules/users.conf ]; then
-    if grep -q '^userShell:' /etc/calamares/modules/users.conf; then
-        sed -i 's|^userShell:.*|userShell: /bin/zsh|' /etc/calamares/modules/users.conf
-    else
-        printf '\nuserShell: /bin/zsh\n' >> /etc/calamares/modules/users.conf
-    fi
-fi
+# The installer's user shell is set in the NEXORIS Calamares configuration
+# (config/installer/modules/users.conf, shipped by nexoris-installer).

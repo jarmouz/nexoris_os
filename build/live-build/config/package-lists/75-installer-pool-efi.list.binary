@@ -1,0 +1,4 @@
+# Put into the ISO pool (dists/ + pool/) for offline installation: Debian's
+# calamares bootloader-config helper runs "apt-get install grub-efi" in the target.
+# Separate lists because grub-efi-amd64 and grub-pc conflict.
+grub-efi

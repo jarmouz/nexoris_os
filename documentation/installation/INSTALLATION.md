@@ -40,11 +40,21 @@ For encrypted persistence, create a LUKS container labelled `persistence` and ad
 
 ## 5. Install to disk
 
-Start **Install NEXORIS OS** (Calamares) from the live desktop. Recommended choices:
+Double-click **Install NEXORIS OS** on the live desktop (or start it from the application menu).
+The NEXORIS installer is Calamares with its own configuration (`/usr/share/nexoris/installer`);
+it asks no password in the live session.
 
-* **Erase disk** with **Encrypt system** (LUKS2) on laptops.
-* A **strong password** (at least 12 characters, three character classes; this is enforced).
-* The account you create is the daily, non-root user and an administrator through `sudo`.
+| Page | What NEXORIS sets or enforces |
+|---|---|
+| Welcome | at least 25 GiB of disk and 3.5 GiB of RAM (40 GB / 4 GB recommended minimum) |
+| Partitions | **Erase disk** is preselected: GPT, 512 MiB EFI system partition, root partition named `nexoris` (ext4 by default; btrfs and xfs offered), swap partition sized from RAM. Tick **Encrypt system** for full-disk encryption (LUKS1, so GRUB can unlock `/boot`). Manual partitioning is available. |
+| Users | your daily, non-root account: administrator through `sudo`, login shell zsh. Names of Debian system accounts (`root`, `operator`, `sudo`, `adm`, …) are refused. Passwords need 12+ characters and three character classes. No root password is set (root stays locked); automatic login is off. |
+| Summary | everything that will happen, including which disk is erased; a confirmation dialog follows. |
+
+The installer then copies the system (about 9 GiB), configures it, installs GRUB through **shim** so
+Secure Boot keeps working, also as the removable-media loader `EFI/BOOT/BOOTX64.EFI` (used when the
+firmware has no boot entry, e.g. after moving the disk), and removes the live-only packages
+(live-boot, the installer). Remove the medium and reboot when it finishes.
 
 After installation:
 
@@ -54,6 +64,22 @@ nexoris-control-center            # or from the application menu
 ```
 
 ## 6. Virtual machines
+
+### Ready-made images
+
+`scripts/vm/export_vm.py` turns an installed disk into:
+
+* `nexoris-core-1.0.ova`: OVF 1.0 with a streamOptimized VMDK, for VMware Workstation (File → Open) and
+  VirtualBox (File → Import Appliance);
+* `nexoris-core-1.0.vdi` + `nexoris-core-1.0-virtualbox.sh`: native VirtualBox disk and a script that
+  creates the VM with `VBoxManage` (EFI, VMSVGA, NAT).
+
+The images are generalized: a new machine ID is created at first boot, and the account is
+**`nexoris` / `nexoris`**. Change that password immediately (`passwd`); it is published.
+They boot with EFI firmware only (VMware: the OVA requests EFI; VirtualBox: the import keeps EFI
+when the OVF asks for it, otherwise tick *Enable EFI*). Secure Boot may be on or off.
+
+### Installing into a VM yourself
 
 | | VMware Workstation Pro | VirtualBox 7 |
 |---|---|---|

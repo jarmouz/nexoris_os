@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO / "applications/nexoris-control-center"))
 from nexoris_cc.catalog import load_catalog  # noqa: E402
 
 COMPONENTS = ("main", "non-free-firmware")
-LOCAL = {"nexoris-control-center", "nexoris-branding", "nexoris-hardening", "nexoris-terminal"}
+LOCAL = {"nexoris-control-center", "nexoris-branding", "nexoris-hardening", "nexoris-terminal", "nexoris-installer"}
 
 
 def fetch(url: str, dest: Path) -> Path:
@@ -70,7 +70,7 @@ def main() -> int:
 
     index = packages_index(args.mirror.rstrip("/"), args.cache)
     problems = 0
-    lists = sorted((REPO / "build/live-build/config/package-lists").glob("*.list.chroot"))
+    lists = sorted((REPO / "build/live-build/config/package-lists").glob("*.list.chroot")) + sorted((REPO / "build/live-build/config/package-lists").glob("*.list.binary"))
     for lst in lists:
         for raw in lst.read_text().splitlines():
             pkg = raw.split("#")[0].strip()

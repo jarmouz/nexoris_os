@@ -11,7 +11,7 @@ set -uo pipefail
 
 ISO="${1:?usage: validate-iso.sh ISO}"
 [ -f "$ISO" ] || { echo "no such file: $ISO" >&2; exit 2; }
-for bin in xorriso unsquashfs mtype; do
+for bin in xorriso unsquashfs mtype lsinitramfs; do
     command -v "$bin" >/dev/null || { echo "missing tool: $bin (xorriso, squashfs-tools, mtools)" >&2; exit 2; }
 done
 
@@ -45,6 +45,20 @@ xorriso -osirrox on -indev "$ISO" -extract /boot/grub/live-theme/theme.txt "$TMP
 check "GRUB menu uses the NEXORIS theme and splash" \
     bash -c "grep -q '#00D4FF' '$TMP/theme.txt' && head -c 8 '$TMP/splash.png' | grep -q PNG"
 check "ISOLINUX menu uses the NEXORIS colours" grep -q 'ff00d4ff' "$TMP/stdmenu.cfg"
+xorriso -osirrox on -indev "$ISO" -extract /boot/grub/grub.cfg "$TMP/grub.cfg" \
+    -extract /isolinux/live.cfg "$TMP/live.cfg" -extract /live/initrd.img "$TMP/initrd.img" >/dev/null 2>&1
+check "boot menu entries are labelled NEXORIS OS Live" \
+    bash -c "grep -q 'NEXORIS OS Live' '$TMP/grub.cfg' && grep -q 'NEXORIS OS Live' '$TMP/live.cfg' && ! grep -q 'Live system' '$TMP/grub.cfg'"
+check "live initrd carries the NEXORIS Plymouth theme" \
+    bash -c "lsinitramfs '$TMP/initrd.img' 2>/dev/null | grep -q 'usr/share/plymouth/themes/nexoris/nexoris.plymouth'"
+
+# Offline installation: Debian's Calamares helper apt-installs grub-efi/grub-pc into the
+# target from the medium (deb file:/run/live/medium trixie main).
+xorriso -indev "$ISO" -find /pool -type f -name '*.deb' 2>/dev/null | sed "s/'//g" > "$TMP/pool.txt" || true
+check "ISO package pool has an apt index (dists/trixie/Release)" \
+    bash -c "xorriso -indev '$ISO' -ls /dists/trixie/Release 2>/dev/null | grep -q Release"
+check "ISO pool provides grub-efi-amd64 (offline UEFI install)" grep -q '/grub-efi-amd64_' "$TMP/pool.txt"
+check "ISO pool provides grub-pc (offline BIOS install)" grep -q '/grub-pc_' "$TMP/pool.txt"
 
 xorriso -osirrox on -indev "$ISO" -extract /live/filesystem.squashfs "$TMP/fs.squashfs" >/dev/null 2>&1
 if [ ! -f "$TMP/fs.squashfs" ]; then
@@ -61,6 +75,9 @@ else
     check "tool catalog installed"                    has /usr/share/nexoris/catalog/redteam.yaml
     check "NEXORIS firewall ruleset installed"        has /etc/nexoris/nftables.nft
     check "Calamares installer present"               has /usr/bin/calamares
+    check "NEXORIS installer configuration present"   has /usr/share/nexoris/installer/settings.conf
+    check "NEXORIS installer launcher present"        has /usr/share/applications/org.nexoris.Installer.desktop
+    check "Debian installer launcher hidden"          lacks '^/usr/share/applications/calamares-install-debian.desktop$'
     check "build CA absent from image"                lacks '^/etc/nexoris-build'
     check "openssh-server not preinstalled"           lacks '^/usr/sbin/sshd$'
 

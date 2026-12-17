@@ -1,0 +1,21 @@
+#!/bin/sh
+# Prepare the live session for installing: put the "Install NEXORIS OS"
+# launcher on the desktop, and keep the screen on and unlocked while a long
+# install runs (the live user's password is not shown, and Calamares runs as
+# root so it cannot inhibit idle actions in the user's session itself).
+# Runs from /etc/xdg/autostart; does nothing outside a live session, and the
+# package is removed from installed systems, whose locking stays as configured.
+[ -d /run/live ] || exit 0
+DESKTOP=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+mkdir -p "$DESKTOP"
+cp /usr/share/applications/org.nexoris.Installer.desktop "$DESKTOP/"
+chmod +x "$DESKTOP/org.nexoris.Installer.desktop"
+if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false
+    kwriteconfig6 --file kscreenlockerrc --group Daemon --key LockOnResume false
+    for profile in AC Battery LowBattery; do
+        kwriteconfig6 --file powerdevilrc --group "$profile" --group Display --key DimDisplayWhenIdle false
+        kwriteconfig6 --file powerdevilrc --group "$profile" --group Display --key TurnOffDisplayWhenIdle false
+        kwriteconfig6 --file powerdevilrc --group "$profile" --group SuspendAndShutdown --key AutoSuspendAction 0
+    done
+fi

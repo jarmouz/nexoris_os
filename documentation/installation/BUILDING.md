@@ -2,7 +2,7 @@
 
 ## Build host
 
-Debian 13 (trixie), amd64, root access, ~25 GB free disk per profile, network access to
+Debian 13 (trixie), amd64, root access, ~25 GB free disk per profile (plus ~40 GB for the installation test and VM export), network access to
 `deb.debian.org` and `security.debian.org`.
 
 ```sh
@@ -53,6 +53,31 @@ scripts/validation/boot_test.py   build/dist/iso/nexoris-core-1.0-amd64.hybrid.i
 
 Boot tests need `qemu-system-x86` and `ovmf`; they use KVM when `/dev/kvm` is available and fall back to
 (slow) TCG emulation.
+
+### Installation test
+
+```sh
+sudo scripts/validation/install_test.py --iso build/dist/iso/nexoris-core-1.0-amd64.hybrid.iso --work /var/tmp/nx-install
+```
+
+Boots the live ISO in QEMU (UEFI), opens **Install NEXORIS OS** from the desktop and drives the
+installer with the keyboard (erase disk, a refused system account name, then a valid account),
+inspects the installed disk offline (`inspect_installed_disk.py`: partitions, accounts, packages,
+services, GRUB, ESP) and boots it with Secure Boot enforced and an empty boot-entry store, so the
+firmware must use the shim fallback loader. Results: `install-test.json`, screenshots in `shots/`.
+Needs about 15 GB in the work directory and `mtools`; about 75 minutes under TCG.
+`scripts/validation/vmctl.py` is the underlying VM driver and can be used by hand (`vmctl.py --help`).
+
+## Virtual machine images
+
+```sh
+sudo scripts/vm/export_vm.py /var/tmp/nx-install/disk.qcow2 --name nexoris-core-1.0
+```
+
+Generalizes a copy of an installed disk (new machine ID at first boot, VM account `nexoris`/`nexoris`,
+hostname `nexoris-vm`, logs removed) and writes `build/dist/vm/`: the OVA (OVF 1.0 + streamOptimized
+VMDK + SHA-256 manifest), a VDI with a `VBoxManage` script, and `SHA256SUMS`. Needs about 25 GB free
+while it runs. The input disk is not changed.
 
 ## Packages only
 

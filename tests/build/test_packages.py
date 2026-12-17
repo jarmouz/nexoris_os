@@ -23,15 +23,20 @@ def debs(tmp_path_factory):
 
 def contents(deb):
     out = subprocess.run(["dpkg-deb", "-c", str(deb)], capture_output=True, text=True, check=True).stdout
-    return {line.split()[-1].lstrip("."): line.split()[:2] for line in out.splitlines()}
+    entries = {}
+    for line in out.splitlines():
+        name = line.split(" -> ")[0].split()[-1]   # symlinks are listed as "path -> target"
+        entries[name.lstrip(".")] = line.split()[:2]
+    return entries
 
 
 def field(deb, name):
     return subprocess.run(["dpkg-deb", "-f", str(deb), name], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def test_four_packages_built(debs):
-    assert set(debs) == {"nexoris-control-center", "nexoris-branding", "nexoris-hardening", "nexoris-terminal"}
+def test_all_packages_built(debs):
+    assert set(debs) == {"nexoris-control-center", "nexoris-branding", "nexoris-hardening", "nexoris-terminal",
+                         "nexoris-installer"}
 
 
 def test_control_center_contents(debs):
@@ -137,3 +142,147 @@ def test_branding_ships_nexoris_global_theme(debs, tmp_path):
     assert "LookAndFeelPackage=org.nexoris.desktop" in kdeglobals
     # The wallpaper package the theme names must exist.
     assert (tmp_path / "usr/share/wallpapers/Nexoris/metadata.json").exists()
+
+
+INSTALLER_CFG = "/usr/share/nexoris/installer"
+
+
+@pytest.fixture(scope="module")
+def installer_root(debs, tmp_path_factory):
+    root = tmp_path_factory.mktemp("installer")
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-installer"]), str(root)], check=True)
+    return root / INSTALLER_CFG.lstrip("/")
+
+
+def test_installer_config_is_self_contained(debs, installer_root):
+    import yaml
+    files = contents(debs["nexoris-installer"])
+    # calamares -c reads QML from <config>/qml: it must link to Calamares' QML directory.
+    assert files[f"{INSTALLER_CFG}/qml"][0].startswith("l")
+    settings = yaml.safe_load((installer_root / "settings.conf").read_text())
+    assert settings["branding"] == "nexoris"
+    assert (installer_root / "branding/nexoris/branding.desc").exists()
+    branding = yaml.safe_load((installer_root / "branding/nexoris/branding.desc").read_text())
+    for image in branding["images"].values():
+        assert (installer_root / "branding/nexoris" / image).read_bytes()[:4] == b"\x89PNG"
+    assert (installer_root / "branding/nexoris" / branding["slideshow"]).exists()
+    assert "Debian" not in branding["strings"]["productName"]
+    # Every installed module configuration parses as YAML.
+    for conf in (installer_root / "modules").glob("*.conf"):
+        yaml.safe_load(conf.read_text())
+    # Every exec/show step must exist as a module somewhere Calamares looks.
+    steps = {m for phase in settings["sequence"] for mods in phase.values() for m in mods}
+    assert {"partition", "users", "unpackfs", "bootloader", "packages"} <= steps
+
+
+def test_installer_keeps_secure_boot_path_and_policy(installer_root):
+    import yaml
+    boot = yaml.safe_load((installer_root / "modules/bootloader.conf").read_text())
+    assert boot["efiBootloaderId"] == "debian"     # signed GRUB has /EFI/debian built in
+    users = yaml.safe_load((installer_root / "modules/users.conf").read_text())
+    assert users["user"]["shell"] == "/bin/zsh"     # Calamares 3.3 key
+    assert "userShell" not in users                   # 3.2 key, silently ignored by 3.3
+    assert users["setRootPassword"] is False
+    assert users["doAutologin"] is False
+    system_minlen = int(next(line.split("=")[1] for line in
+                             (REPO / "config/security/login/pwquality.conf").read_text().splitlines()
+                             if line.strip().startswith("minlen")))
+    assert users["passwordRequirements"]["minLength"] == system_minlen
+    assert f"minlen={system_minlen}" in users["passwordRequirements"]["libpwquality"]
+    pkgs = yaml.safe_load((installer_root / "modules/packages.conf").read_text())
+    removed = pkgs["operations"][0]["remove"]
+    assert "nexoris-installer" in removed and "live-boot" in removed
+
+
+def test_installer_forbids_debian_system_account_names(installer_root):
+    import yaml
+    users = yaml.safe_load((installer_root / "modules/users.conf").read_text())
+    forbidden = set(users["user"]["forbidden_names"])
+    master = Path("/usr/share/base-passwd")
+    if master.is_dir():
+        system = {line.split(":")[0] for f in ("passwd.master", "group.master")
+                  for line in (master / f).read_text().splitlines() if line}
+    else:
+        system = {"root", "operator", "sudo", "adm", "users", "nogroup", "staff"}
+    assert system <= forbidden, sorted(system - forbidden)
+    assert set(users["defaultGroups"]) <= forbidden     # groups the installer adds the user to
+
+
+def test_installer_names_root_partition_nexoris(installer_root):
+    import yaml
+    part = yaml.safe_load((installer_root / "modules/partition.conf").read_text())
+    root = [p for p in part["partitionLayout"] if p["mountPoint"] == "/"]
+    assert len(root) == 1 and root[0]["name"] == "nexoris"
+    assert root[0]["filesystem"] == "unknown"   # keep the user's file system choice
+
+
+def test_installer_leaves_room_for_swap_on_minimum_disk(installer_root):
+    """Calamares creates swap only if disk > requiredStorage + 2.1 GiB + swap size."""
+    import yaml
+    welcome = yaml.safe_load((installer_root / "modules/welcome.conf").read_text())
+    minimum_disk_gib = 40e9 / 2**30                # documented 40 GB minimum
+    swap_for_4gb_ram_gib = 4                        # small swap suggestion, with margin
+    assert welcome["requirements"]["requiredStorage"] + 2.1 + swap_for_4gb_ram_gib < minimum_disk_gib
+
+
+def test_installer_welcome_image_has_dark_background(debs, tmp_path):
+    from PIL import Image
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-installer"]), str(tmp_path)], check=True)
+    img = Image.open(tmp_path / "usr/share/nexoris/installer/branding/nexoris/nexoris-welcome.png")
+    img = img.convert("RGBA")
+    w, h = img.size
+    r, g, b, a = img.getpixel((w // 2, h // 8))  # card area above the text
+    assert a == 255 and max(r, g, b) < 40      # opaque and dark on a light page
+
+
+def test_installer_hides_debian_launcher(debs):
+    files = contents(debs["nexoris-installer"])
+    assert "/usr/share/applications/org.nexoris.Installer.desktop" in files
+    preinst = subprocess.run(["dpkg-deb", "-I", str(debs["nexoris-installer"]), "preinst"],
+                             capture_output=True, text=True, check=True).stdout
+    postrm = subprocess.run(["dpkg-deb", "-I", str(debs["nexoris-installer"]), "postrm"],
+                            capture_output=True, text=True, check=True).stdout
+    for path in ("/usr/share/applications/calamares-install-debian.desktop",
+                 "/etc/xdg/autostart/calamares-desktop-icon.desktop"):
+        assert f"--add --rename --divert {path}.nexoris-hidden {path}" in preinst
+        assert f"--remove --rename --divert {path}.nexoris-hidden {path}" in postrm
+
+
+def test_branding_ships_plymouth_theme(debs, tmp_path):
+    import configparser
+    files = contents(debs["nexoris-branding"])
+    theme = "/usr/share/plymouth/themes/nexoris"
+    for name in ("nexoris.plymouth", "watermark.png", "lock.png", "entry.png", "bullet.png",
+                 "throbber-0001.png", "animation-0001.png"):
+        assert f"{theme}/{name}" in files, name
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-branding"]), str(tmp_path)], check=True)
+    cfg = configparser.ConfigParser()
+    cfg.read(tmp_path / theme.lstrip("/") / "nexoris.plymouth")
+    assert cfg["Plymouth Theme"]["ModuleName"] == "two-step"
+    assert cfg["two-step"]["ImageDir"] == theme
+    control = subprocess.run(["dpkg-deb", "-e", str(debs["nexoris-branding"]), str(tmp_path / "ctl")], check=True)
+    assert "update-initramfs" in (tmp_path / "ctl/triggers").read_text()
+    postinst = (tmp_path / "ctl/postinst").read_text()
+    assert "plymouth-set-default-theme nexoris" in postinst
+    assert '[ -z "$2" ]' in postinst        # first install only: keep an admin's later choice
+
+
+def test_branding_depends_on_plymouth_before_selecting_theme(debs):
+    """postinst runs plymouth-set-default-theme: plymouth must be configured first (dpkg orders by Depends)."""
+    depends = field(debs["nexoris-branding"], "Depends")
+    assert "plymouth" in [d.strip().split()[0] for d in depends.split(",")]
+
+
+def test_installer_sets_up_shim_fallback_after_bootloader(installer_root, debs):
+    import yaml
+    settings = yaml.safe_load((installer_root / "settings.conf").read_text())
+    exec_steps = next(s["exec"] for s in settings["sequence"] if "exec" in s)
+    assert exec_steps.index("nexoris-efi-fallback") == exec_steps.index("bootloader") + 1
+    boot = yaml.safe_load((installer_root / "modules/bootloader.conf").read_text())
+    assert boot["installEFIFallback"] is False     # Calamares would copy GRUB, not shim, there
+    files = contents(debs["nexoris-installer"])
+    assert "/usr/lib/calamares/modules/nexoris-efi-fallback/module.desc" in files
+    assert "/usr/lib/nexoris/installer/nexoris-efi-fallback" in files
+    script = (REPO / "config/installer/bin/nexoris-efi-fallback").read_text()
+    assert "--force-extra-removable" in script and "--uefi-secure-boot" in script and "--no-nvram" in script
+    assert "force_efi_extra_removable boolean true" in script
