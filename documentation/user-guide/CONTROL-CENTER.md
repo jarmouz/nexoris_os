@@ -230,6 +230,29 @@ from the network. See [LAB-NETWORKING.md](LAB-NETWORKING.md) for the isolation m
 - **VM lab**: `nexoris-lab-vm fetch && nexoris-lab-vm run` downloads, verifies and boots
   **Metasploitable 2** under QEMU with restricted networking (services forwarded to `127.0.0.1` only).
 
+## Security (Settings)
+
+![Security settings](screenshots/settings.png)
+
+The **Security** page shows the live state of the system's defences and lets you act on a few of them.
+Everything that needs root goes through the audited `nexoris-helper` (one polkit prompt per action);
+the page never runs a shell.
+
+- **Firewall** — whether the nftables service is active and the NEXORIS ruleset (`inet nexoris`) is
+  loaded, read live from the kernel through the helper.
+- **AppArmor** — whether AppArmor is an active LSM and how many profiles are in enforce vs complain,
+  including the `nexoris-helper` profile. (That profile ships in complain mode for now — see
+  [KNOWN-ISSUES](../architecture/KNOWN-ISSUES.md) H1.)
+- **File integrity (AIDE)** — runs `aide --check` against the baseline built on first boot and reports
+  whether anything under the watched NEXORIS paths changed. **Rebuild baseline** (confirm-gated)
+  re-creates the database after you have made legitimate changes.
+- **Audit** — whether the kernel audit subsystem is enabled, with the current backlog/lost counters.
+- **Automatic updates** — whether unattended security upgrades are enabled.
+
+What the page does **not** do yet: add firewall exceptions (open a port / allow a host) from the UI —
+edit `/etc/nexoris/nftables.nft` for now. Moving the helper profile to enforce is tracked for a later
+phase.
+
 ## Where data lives
 
 | Data | Location |

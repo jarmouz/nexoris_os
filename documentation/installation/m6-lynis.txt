@@ -1,0 +1,21 @@
+NEXORIS OS M6 — Lynis hardening audit
+Recorded: 2026-12-17T20:15:16Z
+Tool: lynis audit system --quick (Lynis from Debian 13)
+
+IMPORTANT: this run is from a container (pivot_root, no running init, no applied
+sysctls, no AppArmor LSM, no /boot kernel). It is a FLOOR, not the installed-system
+score: controls that need a running system (sysctl values in force, AppArmor in
+enforce, auditd active, the nftables service loaded) cannot be detected here and
+count against the index. Re-run on a booted NEXORIS install for the real number;
+NEXORIS targets a hardening index >= 70 there.
+
+Baseline (NEXORIS hardening configs placed, before extra packages):
+  Hardening index : 54   Tests performed : 230   Warnings: 3   Suggestions: 40
+
+After adopting Lynis's low-risk suggestions (now in nexoris-hardening Recommends:
+libpam-tmpdir, apt-listchanges, apt-listbugs, needrestart, debsums):
+  Hardening index : 58   Tests performed : 230   Suggestions: 36
+
+Remaining suggestions are mostly container artifacts (no /vmlinuz, runlevel/boot
+detection, Lynis self-age) or optional add-ons (fail2ban). The NEXORIS Lynis
+profile (/etc/lynis/custom.prf) silences the self-age check and sets the role.

@@ -70,6 +70,26 @@ def test_hardening_conffiles(debs):
     conffiles = tar.extractfile("./conffiles").read().decode().split()
     assert "/etc/nexoris/nftables.nft" in conffiles
     assert "/usr/lib/systemd/system/nftables.service.d/50-nexoris.conf" in contents(deb)
+    assert "/etc/apparmor.d/usr.libexec.nexoris.nexoris-helper" in conffiles
+    assert "/etc/aide/aide.conf.d/50-nexoris.conf" in conffiles
+    assert "/etc/lynis/custom.prf" in conffiles
+
+
+def test_hardening_security_files_and_postinst(debs):
+    import io
+    import tarfile
+    deb = debs["nexoris-hardening"]
+    files = contents(deb)
+    for f in ("/etc/apparmor.d/usr.libexec.nexoris.nexoris-helper",
+              "/etc/aide/aide.conf.d/50-nexoris.conf",
+              "/usr/lib/systemd/system/nexoris-aide-init.service",
+              "/etc/lynis/custom.prf"):
+        assert f in files, f
+    ctrl = subprocess.run(["dpkg-deb", "--ctrl-tarfile", str(deb)], capture_output=True, check=True).stdout
+    postinst = tarfile.open(fileobj=io.BytesIO(ctrl)).extractfile("./postinst").read().decode()
+    assert "nexoris-aide-init.service" in postinst
+    assert "apparmor_parser -r" in postinst
+    assert "/sys/kernel/security/apparmor" in postinst
 
 
 def test_branding_diverts_os_release(debs):

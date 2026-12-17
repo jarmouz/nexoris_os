@@ -43,6 +43,24 @@ def test_rejects_unknown_actions_and_arguments(helper):
     assert run(helper, "--dry-run", "apt-install") == helper.EXIT_REFUSED
 
 
+def test_status_actions_build_fixed_argv(helper, capsys):
+    cases = {
+        "firewall-status": "nft list ruleset",
+        "apparmor-status": "aa-status --json",
+        "integrity-check": "aide --check --config /etc/aide/aide.conf",
+        "integrity-init": "aideinit --yes --force",
+        "audit-status": "auditctl -s",
+    }
+    for action, expected in cases.items():
+        assert run(helper, "--dry-run", action) == 0
+        assert capsys.readouterr().out.strip() == expected
+
+
+@pytest.mark.parametrize("action", ["integrity-check", "integrity-init", "audit-status"])
+def test_status_actions_take_no_arguments(helper, action):
+    assert run(helper, "--dry-run", action, "extra") == helper.EXIT_REFUSED
+
+
 def test_too_many_packages(helper):
     pkgs = sorted(helper.allowed_packages(CATALOG))[: helper.MAX_PACKAGES + 1]
     assert len(pkgs) == helper.MAX_PACKAGES + 1

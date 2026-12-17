@@ -1,0 +1,67 @@
+NEXORIS OS M6 — LUKS full-disk-encryption install test
+Recorded: 2026-12-17
+Harness: scripts/validation/luks_install_test.py
+Host: Ubuntu 24.04 container, 4 vCPU, 15 GiB RAM, NO KVM (QEMU TCG emulation)
+ISO: nexoris-core-1.0-amd64.hybrid.iso, UEFI + Secure Boot (Microsoft keys enrolled)
+
+This is a real, scripted Calamares installation with "Encrypt system" enabled,
+then three independent proofs that the result is genuinely encrypted. Every line
+below is from a command that ran; nothing is extrapolated.
+
+PHASE install (4/4 passed) — ~35 min under TCG
+  The installer's Partitions page: "Encrypt system" ticked, a passphrase set in
+  both fields, Calamares showing the green "passphrases match" check and the
+  "After" bar labelling both the root (nexoris, 35.55 GiB) and swap partitions
+  "LUKS". Screenshot: screenshots/luks-encrypt-partitions.png.
+  PASS Calamares ran every job without error
+  PASS last installer job reached
+  PASS installer session log records LUKS setup
+  PASS encrypted installation took 35 minutes
+  Session log excerpt (real cryptsetup invocations by Calamares):
+    Running ("cryptsetup","luksDump","/dev/vda2")
+    Running ("cryptsetup","luksAddKey","/dev/vda2","/crypto_keyfile.bin")
+    Running ("cryptsetup","luksDump","/dev/vda3")
+    Running ("cryptsetup","luksAddKey","/dev/vda3","/crypto_keyfile.bin")
+  (Root /dev/vda2 and swap /dev/vda3 are both LUKS; a keyfile unlocks the second
+  from the first passphrase, so only one passphrase is typed at boot.)
+
+PHASE inspect (8/8 passed) — offline, no decryption
+  Reads the GPT and each partition's first sector straight from the qcow2 with
+  qemu-io. The LUKS header is stored in the clear (it describes the encryption),
+  so its magic/version/cipher are readable without the passphrase and without
+  converting the whole (encrypted, non-sparse) disk.
+  PASS read the GPT partition table from the installed disk
+  PASS partition nexoris has a LUKS header (magic LUKS\xba\xbe)
+  PASS nexoris: LUKS header is version 1 (GRUB/firmware unlock)
+  PASS nexoris: LUKS cipher is AES
+  PASS <swap> has a LUKS header (magic LUKS\xba\xbe)
+  PASS <swap>: LUKS header is version 1 (GRUB/firmware unlock)
+  PASS <swap>: LUKS cipher is AES
+  PASS at least one encrypted (LUKS) partition exists on the installed disk
+  LUKS1 is used deliberately (partition.conf: luksGeneration: luks1) for broad
+  GRUB/firmware unlock compatibility.
+
+PHASE boot (10/10 passed) — Secure Boot, fresh firmware NVRAM, passphrase at initramfs
+  Boots the installed disk with a fresh OVMF variable store (Microsoft keys, no
+  boot entries — what an imported/moved disk sees). The disk cannot progress past
+  the initramfs without the passphrase; it is typed blind, then the system boots
+  to the NEXORIS SDDM greeter. Screenshot: screenshots/luks-booted-greeter.png.
+  PASS encrypted disk booted and reached login only after the passphrase was entered
+  PASS a dm-crypt device is open
+  PASS root filesystem is on a dm-crypt mapping
+  PASS /etc/crypttab defines the encrypted volume
+  PASS cryptsetup reports the root volume active
+  PASS initramfs carries the cryptsetup hooks
+  PASS Secure Boot is still enforced on the encrypted system
+  PASS os-release: nexoris 1.0
+  PASS user's login shell is zsh
+  PASS no failed systemd units
+
+TOTAL: 22 checks, 0 failed.
+
+Limitations (see KNOWN-ISSUES H5): tested only under QEMU TCG, not under KVM or on
+real hardware; no detached header and no TPM auto-unlock. The blind passphrase
+entry at boot sends the passphrase on a schedule (no serial console exists yet at
+the initramfs prompt); a late attempt can land in the greeter's user field, which
+is why luks-booted-greeter.png shows a stray "Login failed" — the test then logs
+in through a text VT, where all checks above ran.

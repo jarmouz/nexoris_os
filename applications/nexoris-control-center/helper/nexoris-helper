@@ -12,6 +12,9 @@ Actions:
   apt-refresh            apt-get update
   firewall-status        print the active nftables ruleset
   apparmor-status        print aa-status --json
+  integrity-check        check the system against the AIDE database (aide --check)
+  integrity-init         build the AIDE database (aideinit); use after an authorised change
+  audit-status           print whether auditd is active and the rule count
 Options:
   --dry-run              validate and print the command without executing it
 
@@ -45,7 +48,10 @@ PROTECTED_EXACT = {
 }
 PROTECTED_PREFIXES = ("nexoris-", "linux-image-", "grub-efi", "shim-", "plasma-", "kde-plasma")
 
-ACTIONS = ("apt-install", "apt-upgrade", "apt-remove", "apt-refresh", "firewall-status", "apparmor-status")
+ACTIONS = ("apt-install", "apt-upgrade", "apt-remove", "apt-refresh", "firewall-status", "apparmor-status",
+           "integrity-check", "integrity-init", "audit-status")
+# Read-only status actions complete quickly; integrity actions can take minutes.
+STATUS_ACTIONS = ("firewall-status", "apparmor-status", "integrity-check", "integrity-init", "audit-status")
 EXIT_OK, EXIT_USAGE, EXIT_REFUSED, EXIT_FAILED = 0, 64, 77, 1
 
 
@@ -129,6 +135,14 @@ def build_argv(action: str, packages: list[str]) -> list[str]:
         return ["nft", "list", "ruleset"]
     if action == "apparmor-status":
         return ["aa-status", "--json"]
+    if action == "integrity-check":
+        # --check compares the live system against the stored AIDE database.
+        return ["aide", "--check", "--config", "/etc/aide/aide.conf"]
+    if action == "integrity-init":
+        # aideinit builds a fresh database and installs it as the new baseline.
+        return ["aideinit", "--yes", "--force"]
+    if action == "audit-status":
+        return ["auditctl", "-s"]
     raise Refused(f"unknown action {action!r}")
 
 

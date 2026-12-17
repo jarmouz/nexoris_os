@@ -1,0 +1,18 @@
+# NEXORIS OS Lynis profile (installed as /etc/lynis/custom.prf).
+# Lynis is the auditing tool NEXORIS recommends for measuring the hardening of an
+# installed system. This profile documents NEXORIS's choices and silences checks
+# that are noise on this distribution; it does not weaken any real control.
+
+# NEXORIS targets a Lynis hardening index of >= 70 on a freshly installed system
+# (firewall, AppArmor, auditd, sysctl hardening, pwquality and automatic security
+# updates are all enabled by the nexoris-hardening package).
+
+# Silence Lynis's own "this release is more than N months old" self-check: the
+# version is whatever Debian ships, and it is not a property of the audited host.
+skip-test=LYNIS
+
+# Workstation/analyst role.
+machine-role=workstation
+
+# Do not treat the presence of security tools (nmap, sqlmap, …) as malware; this
+# is a security distribution and those are installed on purpose.

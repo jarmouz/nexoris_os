@@ -1,0 +1,56 @@
+# AppArmor profile for the NEXORIS privileged helper.
+#
+# The helper (an -I isolated Python script) is the only privileged component of
+# the Control Center. This profile restricts the helper process itself: it may
+# read the root-owned tool catalog and NEXORIS data, write only to the system
+# log, and execute only a fixed set of root tools. Those tools (apt-get/dpkg,
+# nft, aa-status, aide) are package- and system-management programs that must
+# run with full privilege, so they transition to unconfined (Ux) rather than
+# being crippled here; the value of this profile is that a bug in, or tampering
+# with, the helper cannot make it exec an arbitrary program or read/write
+# arbitrary files.
+#
+# Shipped in complain mode: the build and live-session kernels have no AppArmor
+# LSM (see KNOWN-ISSUES K9), so attachment to an interpreted helper and the
+# exact enforce-mode rules must be validated on an AppArmor-enabled installed
+# system before switching to enforce.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile nexoris-helper /usr/libexec/nexoris/nexoris-helper flags=(complain) {
+  include <abstractions/base>
+  include <abstractions/python>
+  include <abstractions/nameservice>
+
+  # the helper and its interpreter
+  /usr/libexec/nexoris/nexoris-helper r,
+  /usr/bin/python3.* ix,
+  /usr/bin/python3 ix,
+
+  # the root-owned catalog and NEXORIS data it validates against (read only)
+  /usr/share/nexoris/ r,
+  /usr/share/nexoris/** r,
+  /etc/nexoris/ r,
+  /etc/nexoris/** r,
+
+  # system logging
+  /dev/log w,
+  /run/systemd/journal/dev-log w,
+
+  # proc self for environment/identity checks
+  @{PROC}/@{pid}/status r,
+  @{PROC}/@{pid}/attr/current r,
+
+  # the only programs the helper may execute; each runs with full privilege
+  /usr/bin/apt-get Ux,
+  /usr/bin/dpkg Ux,
+  /usr/bin/aide Ux,
+  /usr/sbin/aide Ux,
+  /usr/sbin/aideinit Ux,
+  /usr/sbin/nft Ux,
+  /usr/sbin/aa-status Ux,
+  /usr/sbin/auditctl Ux,
+
+  # everything else is denied by default once this profile is in force
+}

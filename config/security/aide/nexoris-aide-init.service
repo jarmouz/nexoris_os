@@ -1,0 +1,23 @@
+# Build the AIDE integrity database on first boot, if it does not exist yet.
+# Debian's dailyaidecheck.timer then checks the system against it every day.
+# Running aideinit at install time is not possible (the package is built in a
+# chroot), and the database must reflect the installed system, so it is built
+# once on the first boot of the real system.
+[Unit]
+Description=Initialise the NEXORIS AIDE integrity database (first boot)
+Documentation=man:aide(1)
+ConditionPathExists=!/var/lib/aide/aide.db
+ConditionFileIsExecutable=/usr/sbin/aideinit
+After=local-fs.target
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+# aideinit builds aide.db.new and installs it as aide.db.
+ExecStart=/usr/sbin/aideinit --yes --force
+Nice=19
+IOSchedulingClass=idle
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

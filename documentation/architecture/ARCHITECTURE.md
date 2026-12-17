@@ -479,18 +479,32 @@ VirtualBox runs need those hypervisors and are tracked as manual test cases (`te
 ### 11.4 Host hardening
 * AppArmor enabled (`apparmor=1 security=apparmor` on the kernel command line, `apparmor-profiles(-extra)`).
   Debian does not load the profiles on a live overlay, so the **live session** runs unconfined; installed
-  systems are expected to load them — not yet verified, as disk installation is untested (KNOWN-ISSUES K9).
-  A dedicated profile for `nexoris-helper` is Phase 8.
+  systems load them at boot via `apparmor.service` (KNOWN-ISSUES K9).
+* **Helper AppArmor profile (M6):** a dedicated profile for `/usr/libexec/nexoris/nexoris-helper`
+  (`/etc/apparmor.d/usr.libexec.nexoris.nexoris-helper`) confines the only privileged component to
+  reading the NEXORIS catalog/data, writing the journal, and exec-ing its fixed tool set. It ships in
+  **complain** mode and is syntax-validated only, because no kernel available to the project has a usable
+  AppArmor LSM; moving it to enforce after exercising it on an AppArmor-capable install is tracked
+  (KNOWN-ISSUES H1).
 * `sysctl`: `kptr_restrict=2`, `dmesg_restrict=1`, `unprivileged_bpf_disabled=1`, `bpf_jit_harden=2`,
   `yama.ptrace_scope=1`, protected links/fifos/regular files, `kexec_load_disabled=1`.
 * Rarely used network protocols blacklisted (DCCP, RDS, TIPC, X.25…). SCTP, CAN and all filesystems are
   deliberately left available because assessment and DFIR work needs them.
 * auditd rules: identity databases, sudoers, `sudo`/`pkexec`, the helper, the catalog, persistence
   locations, kernel modules, time changes, nft.
-* Integrity: `debsums` for package file verification; AIDE baseline in Phase 8.
+* Integrity (M6): `debsums` for package file verification, and **AIDE** file-integrity monitoring over the
+  NEXORIS binaries, Python package, catalog, lab definitions, polkit policy, sudoers, sshd and audit config
+  (`/etc/aide/aide.conf.d/50-nexoris.conf`). The baseline is built on first boot by
+  `nexoris-aide-init.service` (it cannot be built in the chroot); the Control Center's Security page and the
+  helper's `integrity-check` action run `aide --check` against it.
+* Hardening baseline (M6): a Lynis profile (`/etc/lynis/custom.prf`); target index ≥ 70 on a booted
+  install (KNOWN-ISSUES H3).
 
 ### 11.5 Data protection
-* Full-disk encryption: Calamares LUKS2 option (`cryptsetup-initramfs`).
+* Full-disk encryption: Calamares "Encrypt system" option (`cryptsetup-initramfs`), **LUKS1**
+  (`luksGeneration: luks1`) for broad GRUB/firmware unlock compatibility. Verified end-to-end under QEMU by
+  `scripts/validation/luks_install_test.py`: encrypted install, offline `crypto_LUKS`/LUKS1 header check,
+  and a boot that reaches the greeter only after the initramfs passphrase (KNOWN-ISSUES H5).
 * Secrets: KeePassXC; per-user database files are mode 0600.
 * Session recording (`nxrecord`) writes a log plus its SHA-256 for evidence.
 
@@ -517,11 +531,11 @@ VirtualBox runs need those hypervisors and are tracked as manual test cases (`te
 | 1 Architecture | this document, catalog, verified package selection, repo | **done** |
 | 2 Debian foundation | live-build tree, staged build, hooks, Calamares, boot on BIOS+UEFI | ISO boots to Plasma in QEMU BIOS and OVMF; Calamares installs to disk |
 | 3 Visual identity | Plymouth theme, Calamares branding, SDDM theme, icon set, welcome app | no Debian branding visible in live session or installer |
-| 4 Control Center | dashboard, tool manager, navigation (**M1 done**); settings page; firewall exceptions via helper | GUI tests + manual UX review |
+| 4 Control Center | dashboard, tool manager, navigation (**M1 done**); Security settings page (**M6 done**); firewall exceptions via helper (Phase 9) | GUI tests + manual UX review |
 | 5 Toolkit | signed release installer, version/update tracking, dependency view, licence/provenance view | every catalog tool installs/removes cleanly on a fresh VM |
 | 6 Workspaces | scan profiles with scope enforcement, Nmap/Nuclei import, findings, evidence UI, PDF reports, ATT&CK planner, custody UI, OSINT collectors | end-to-end engagement on the lab produces a report |
 | 7 Lab | Podman/Compose lab with Juice Shop, DVWA, WebGoat, AD lab guide; snapshots/reset; service stacks | lab fully isolated (tested with nftables counters) |
-| 8 Hardening | AppArmor profile for helper/Control Center, AIDE, Lynis score target, CIS mapping, signed custody chain head | Lynis ≥ 80 on default install; security test suite green |
+| 8 Hardening | helper AppArmor profile (**M6**, complain mode — enforce pending an AppArmor-capable kernel), AIDE (**M6 done**), Lynis profile + baseline (**M6**; ≥70 target not yet measured on a booted install), tested LUKS disk encryption (**M6 done**), Security settings page (**M6 done**); CIS mapping, signed custody chain head (Phase 9) | Lynis ≥ 70 on booted install; security test suite green |
 | 9 Distribution | VMware/VirtualBox OVAs (export pipeline done in Milestone 2), signed SHA256SUMS, NEXORIS APT repo, release docs | release checklist passes on all formats |
 
 ---

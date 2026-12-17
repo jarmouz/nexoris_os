@@ -25,14 +25,14 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 
 | # | Issue | Status |
 |---|---|---|
-| C1 | Firewall card shows service state only; reading the ruleset needs the helper (`firewall-status`) and is not wired to the UI | Phase 8 |
+| C1 | ~~Firewall card shows service state only; reading the ruleset needs the helper and is not wired to the UI~~ | **resolved in Milestone 6**: the Settings → Security page reads the live ruleset through `nexoris-helper firewall-status` (parsed by `security.py`, GUI-tested) |
 | C2 | "Updates" counts upgrades known to the *cached* APT index; it does not refresh the index (that needs root) | by design; refresh button via helper in Phase 4 |
 | C3 | ~~`release` tools are manual~~ Trivy, Grype and Sliver install through the verified release installer (Milestone 3). Autopsy and Velociraptor still show instructions (no verifiable recipe: Velociraptor's signing key is not published where the project can pin it; Autopsy needs a Java/Sleuth Kit setup). Trivy and Grype are verified by checksum file only: their cosign signatures are not checked (cosign is not in Debian 13) | partly resolved |
 | C4 | ~~Multi-container services cannot be deployed from the UI~~ | **partly resolved in Milestone 5**: the Isolated Lab page deploys the bundled labs (Juice Shop, WebGoat, DVWA+MariaDB, the Samba AD domain + attack box). Greenbone, BloodHound CE, Caldera and Timesketch are not yet packaged as lab apps |
 | C5 | ~~Workspaces implement projects and scope only~~ | **resolved in Milestone 4**: scans, assets, findings, evidence and custody, campaigns, DFIR analysis and timeline, OSINT collection, PDF reports |
-| C6 | Install/remove of pipx/go/cargo/git tools runs as the user without a sandbox beyond the per-user venv/dir | Phase 8: AppArmor/bubblewrap confinement |
-| C7 | No AppArmor profile for `nexoris-helper` or the Control Center yet | Phase 8 |
-| C8 | Activity log is per user, not tamper-evident (the custody chain is) | Phase 8 |
+| C6 | Install/remove of pipx/go/cargo/git tools runs as the user without a sandbox beyond the per-user venv/dir | Phase 8/9: bubblewrap confinement (the per-user methods are unprivileged; AppArmor now confines the privileged helper) |
+| C7 | ~~No AppArmor profile for `nexoris-helper`~~ | **partly resolved in Milestone 6**: a profile ships at `/etc/apparmor.d/usr.libexec.nexoris.nexoris-helper`, loaded by `apparmor.service` on the installed system. It ships in **complain** mode (see H1) until it can be exercised in enforce on an AppArmor-capable kernel; the Control Center GUI itself is still unconfined |
+| C8 | Activity log is per user, not tamper-evident (the custody chain is); file-integrity monitoring now covers the NEXORIS binaries and configs via AIDE | Phase 9 |
 | C9 | The release installer (Trivy, Grype, Sliver) has not run against real GitHub: this build machine's proxy refuses GitHub API and release downloads. It is tested against a local HTTPS server with real checksum files and minisign signatures | test on an unrestricted network before release |
 | C10 | On UEFI firmware without Secure Boot support the Milestone 3 Core ISO reports Secure Boot "Unknown" instead of "Disabled" | fixed in source (unit-tested); included from the next build |
 
@@ -62,6 +62,16 @@ Kept current with every milestone. "Planned" items have an owner phase in the ro
 | L6 | The AD lab's weak accounts and the Metasploitable services are **deliberately vulnerable**; the lab confines them to the internal network and loopback, but the user must not bridge them onto a real network | enforced by construction (no bridged/host-only option); warned in the UI and `LAB-NETWORKING.md` |
 
 Test-machine-only settings used to exercise rootless Podman on the CI host (not part of NEXORIS, which uses cgroup v2): `/dev/net/tun` set to its Debian-default `0666`, and the test user's `containers.conf` set to `cgroupfs` + `runc` because the host runs hybrid cgroups.
+
+## Hardening (Milestone 6)
+
+| # | Issue | Status |
+|---|---|---|
+| H1 | **The `nexoris-helper` AppArmor profile ships in complain mode and has not been exercised in enforce.** No kernel available to this project (the build container and the live ISO, per K9) has a usable AppArmor LSM, so the profile is syntax-validated with `apparmor_parser -Q` and loaded by `apparmor.service` on an installed system, but its rules have never been tested denying/allowing real helper actions. The profile also attaches to `/usr/libexec/nexoris/nexoris-helper`, a Python script — on an enforcing kernel the confinement may apply to the `python3` interpreter path instead and need an `ix`/named-profile adjustment | open: move to enforce after exercising it on an AppArmor-enabled installed system (KVM or hardware), then tighten; never claim enforce without that test |
+| H2 | **AIDE's integrity database is built on first boot, not at build time** (`nexoris-aide-init.service`, a one-shot gated by `ConditionPathExists=!/var/lib/aide/aide.db`). The database therefore reflects the system *after* first boot, not a known-clean factory image; a compromise before first boot would be baselined as clean | by design (the DB cannot be built in the chroot/live overlay); documented. A signed, build-time baseline is a Phase 9 (repository) task |
+| H3 | **The Lynis hardening index was measured in a container (floor 54→58), not on a booted install.** Controls that need a running system (sysctls in force, AppArmor enforce, auditd/nftables active) cannot be detected there and count against the score. The ≥70 target is for a booted NEXORIS install and has not yet been measured there | re-run `lynis audit system` on a booted install (KVM/hardware) and record the real index before release |
+| H4 | The Settings → Security page reads status and can rebuild the AIDE database and toggle automatic updates, but does **not** yet add firewall *exceptions* (open a port/allow a host) from the UI | Phase 9: a reviewed helper action for scoped nftables exceptions |
+| H5 | Disk encryption (LUKS) is verified end-to-end under QEMU: a scripted Calamares install with "Encrypt system" enabled, an offline check that the root partition is a LUKS1 `crypto_LUKS` container, and a boot that reaches the greeter only after the initramfs passphrase is entered (`scripts/validation/luks_install_test.py`). It has **not** been tested under KVM or on hardware, nor with a detached header or TPM auto-unlock | manual retest on KVM/hardware before release |
 
 ## Build
 

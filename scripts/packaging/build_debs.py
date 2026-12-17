@@ -316,12 +316,24 @@ def build_hardening(work: Path) -> Package:
     p.add(SEC / "apt/15nexoris-update-stamp", "/etc/apt/apt.conf.d/15nexoris-update-stamp", conffile=True)
     p.add(SEC / "modprobe/nexoris-blacklist.conf", "/etc/modprobe.d/nexoris-blacklist.conf", conffile=True)
     p.add(SEC / "login/pwquality.conf", "/etc/security/pwquality.conf.d/50-nexoris.conf", conffile=True)
+    # AppArmor profile for the privileged helper (complain mode; see KNOWN-ISSUES K9/H1).
+    p.add(SEC / "apparmor/usr.libexec.nexoris.nexoris-helper",
+          "/etc/apparmor.d/usr.libexec.nexoris.nexoris-helper", conffile=True)
+    # AIDE integrity rules, first-boot database init service, and Lynis profile.
+    p.add(SEC / "aide/50-nexoris.conf", "/etc/aide/aide.conf.d/50-nexoris.conf", conffile=True)
+    p.add(SEC / "aide/nexoris-aide-init.service", "/usr/lib/systemd/system/nexoris-aide-init.service")
+    p.add(SEC / "lynis/custom.prf", "/etc/lynis/custom.prf", conffile=True)
     p.script("postinst", """
 if [ "$1" = configure ]; then
     if command -v deb-systemd-helper >/dev/null 2>&1; then
         deb-systemd-helper enable nftables.service >/dev/null || true
         deb-systemd-helper enable auditd.service >/dev/null || true
         deb-systemd-helper enable apparmor.service >/dev/null || true
+        deb-systemd-helper enable nexoris-aide-init.service >/dev/null || true
+    fi
+    # Load the helper AppArmor profile if AppArmor is running (no-op in a chroot/live build).
+    if command -v apparmor_parser >/dev/null 2>&1 && [ -d /sys/kernel/security/apparmor ]; then
+        apparmor_parser -r -W /etc/apparmor.d/usr.libexec.nexoris.nexoris-helper 2>/dev/null || true
     fi
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || true
@@ -335,7 +347,8 @@ fi
               " Default-deny nftables firewall, kernel sysctl hardening, auditd rules,\n"
               " hardened (but not installed) SSH server settings, automatic security\n"
               " updates and a blacklist of rarely used network protocols.",
-              extra="Recommends: apparmor-profiles, apparmor-profiles-extra, needrestart, debsums\n")
+              extra="Recommends: apparmor-profiles, apparmor-profiles-extra, needrestart, debsums,\n"
+                    " libpam-tmpdir, apt-listchanges, apt-listbugs, aide, aide-common, lynis\n")
     return p
 
 

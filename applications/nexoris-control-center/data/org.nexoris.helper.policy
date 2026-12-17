@@ -12,8 +12,8 @@
   <icon_name>nexoris-control-center</icon_name>
 
   <action id="org.nexoris.helper.run">
-    <description>Manage NEXORIS security tool packages and read security status</description>
-    <message>Authentication is required to install, update or remove security tools, or to read the firewall ruleset.</message>
+    <description>Manage NEXORIS security tool packages and read or verify security status</description>
+    <message>Authentication is required to install, update or remove security tools, or to read or verify the system's security status (firewall, AppArmor, audit and file integrity).</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

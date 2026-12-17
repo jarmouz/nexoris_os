@@ -15,6 +15,7 @@ from nexoris_cc.catalog import Catalog
 from nexoris_cc.db import Database
 from nexoris_cc.ui.dashboard import DashboardPage
 from nexoris_cc.ui.lab import LabPage
+from nexoris_cc.ui.settings import SettingsPage
 from nexoris_cc.ui.learning import LearningPage
 from nexoris_cc.ui.tools import ToolsPage
 from nexoris_cc.ui.workspace import WorkspacePage
@@ -28,6 +29,7 @@ NAV = [
     ("osint", "OSINT"),
     ("lab", "Isolated Lab"),
     ("learn", "Learning Center"),
+    ("settings", "Security"),
 ]
 
 
@@ -49,6 +51,7 @@ class MainWindow(QMainWindow):
             "osint": lambda: WorkspacePage("osint", db),
             "lab": lambda: LabPage(db, main_window=self),
             "learn": lambda: LearningPage(catalog),
+            "settings": lambda: SettingsPage(db),
         }
         self._factories = factories
         self.pages: dict[str, QWidget] = {}

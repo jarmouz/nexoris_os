@@ -4,6 +4,67 @@ Every result in these reports comes from a command that ran; nothing is extrapol
 commands in [BUILDING.md](BUILDING.md) to reproduce them. Host for all milestones: Ubuntu 24.04
 container, 4 vCPU, 15 GiB RAM, **no KVM** (QEMU TCG emulation, 10–30× slower than KVM).
 
+# Milestone 6 — security hardening
+
+Date: 2026-12-17 · Component: `nexoris-control-center` 0.1.0, `nexoris-hardening` 0.1.0 · Roadmap:
+Phase 8. Covers the Control Center helper AppArmor profile, AIDE file-integrity monitoring, a Lynis
+baseline, a Settings → Security page, and an end-to-end LUKS (full-disk-encryption) install test.
+
+## What was built
+
+| Area | Implementation |
+|---|---|
+| Helper AppArmor profile | `config/security/apparmor/usr.libexec.nexoris.nexoris-helper` attaches to the privileged helper, reads only the NEXORIS catalog/data, writes only `/dev/log`, and may exec only the fixed set of tools it drives (`apt-get`, `dpkg`, `aide`, `aideinit`, `nft`, `aa-status`, `auditctl`). Ships in **complain** mode (see KNOWN-ISSUES H1). Installed to `/etc/apparmor.d/` and loaded by `apparmor.service` on the installed system |
+| File-integrity monitoring | `config/security/aide/50-nexoris.conf` adds AIDE rules (Debian `Full` group) over the NEXORIS binaries, Python package, catalog, lab definitions, polkit policy, sudoers, sshd and audit config. `nexoris-aide-init.service` builds the database on first boot (it cannot be built in the chroot). Helper gains `integrity-check` / `integrity-init` actions |
+| Helper status actions | `integrity-check`, `integrity-init`, `audit-status` added to `nexoris-helper`; each re-validates argv, runs a fixed command, never a shell. polkit message broadened |
+| Settings → Security page | `nexoris_cc/ui/settings.py`: cards for Firewall (live nftables ruleset via the helper), AppArmor, File integrity (AIDE, with a confirm-gated rebuild), Audit, and Automatic updates. Parsing is isolated in the pure, unit-tested `nexoris_cc/security.py` |
+| Lynis baseline | `config/security/lynis/custom.prf` (`/etc/lynis/custom.prf`); low-risk suggestions adopted into `nexoris-hardening` Recommends |
+| Packaging | The four security files are added to `nexoris-hardening`; the postinst enables `nexoris-aide-init.service` and reloads the AppArmor profile when a live AppArmor LSM is present |
+
+## Tests (executed)
+
+| Suite | Where | Result |
+|---|---|---|
+| Whole repository (`python3 -m pytest`) | build host: Ubuntu 24.04, Python 3.13 | **250 passed**, 1 deselected |
+| New security unit + GUI tests (`test_security.py`, `test_settings_gui.py`, helper argv) | build host | 15 passed |
+| Package build + contents (`tests/build/test_packages.py`) | build host | **23 passed** — asserts the AppArmor/AIDE/Lynis files and the postinst steps are in `nexoris-hardening`, and that the build stays reproducible |
+| AppArmor profile syntax | Debian 13 | `apparmor_parser -Q` accepts the profile (cannot be loaded/enforced here — no AppArmor LSM, K9/H1) |
+| AIDE rules | Debian 13 | database init → clean check → tamper detection verified; `aide --config-check` passes with the rules merged into Debian's `aide.conf` |
+| `security.py` parsers | Debian 13, against **real** tool output | AIDE "changed" parsed; `aa-status` "apparmor not present" → graceful not-loaded; `auditctl -s` parsed |
+| Lynis audit | Debian 13 container | floor index 54 → 58; details and honest caveat in [m6-lynis.txt](m6-lynis.txt) |
+| **LUKS encrypted install** (`luks_install_test.py`) | QEMU TCG (no KVM) | **22/22 passed** across three phases — see below |
+
+## LUKS full-disk-encryption test (executed)
+
+`scripts/validation/luks_install_test.py` drives the real installer with "Encrypt system" ticked,
+then proves the result is genuinely encrypted three independent ways. Full log:
+[m6-luks.txt](m6-luks.txt).
+
+| Phase | Result |
+|---|---|
+| install (~35 min) | **4/4** — Calamares ran every job; session log shows real `cryptsetup luksFormat`/`luksAddKey` on `/dev/vda2` (root) and `/dev/vda3` (swap). Partitions page: [screenshots/luks-encrypt-partitions.png](screenshots/luks-encrypt-partitions.png) (both volumes labelled LUKS, green "passphrases match") |
+| inspect (offline, `qemu-io`) | **8/8** — the GPT is read and both the root and swap partitions carry a LUKS1 header (magic `LUKS\xba\xbe`, version 1, AES cipher), read straight from the qcow2 without the passphrase |
+| boot (Secure Boot, fresh NVRAM) | **10/10** — the disk reaches login **only after the initramfs passphrase**; inside: dm-crypt open, root on `/dev/mapper/*`, `/etc/crypttab` present, `cryptsetup status` active, Secure Boot still enforced, zsh shell, no failed units. Booted greeter: [screenshots/luks-booted-greeter.png](screenshots/luks-booted-greeter.png) |
+
+LUKS1 is used deliberately (`partition.conf: luksGeneration: luks1`) for broad GRUB/firmware unlock
+compatibility; a keyfile unlocks the swap volume from the root passphrase, so only one passphrase is
+typed at boot.
+
+## Bugs found and fixed during Milestone 6
+
+- **`security.py` audit card showed "enabled · enabled 1".** `parse_audit` now returns the detail
+  (failure/backlog/lost) without repeating the enabled flag.
+- **PDF/text parsers** — none new this milestone; the M4 kerning fix stands.
+- **LUKS test harness:** the first Users-page navigation put the password into the username field
+  (install stalled with Install disabled). Caught from the `07-users` screenshot before the long
+  install committed; the field order now mirrors the proven `install_test` sequence (verified by the
+  corrected screenshot before re-running).
+
+## Not yet done in this milestone (ISO rebuild + installed-system hardening verification)
+
+- _recorded after the Core ISO is rebuilt with the M6 `nexoris-hardening` package and the standard
+  install test confirms the helper AppArmor profile loads and the AIDE database builds on first boot._
+
 # Milestone 5 — isolated lab
 
 Date: 2026-12-17 · Component: `nexoris-control-center` 0.1.0 · ISO images: not rebuilt (ship the
