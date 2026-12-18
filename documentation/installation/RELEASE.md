@@ -128,6 +128,58 @@ the default credentials to an untrusted network.
 
 ## 6. Release checklist
 
+The ordered procedure for cutting a NEXORIS OS release. Run every step on a Debian 13
+host; use a KVM-capable host so the boot/install tests are not limited to TCG emulation.
+
+**Prepare**
+- [ ] Pick the version `X.Y`; update it where it is defined (`scripts/build/build-iso.sh`,
+      `scripts/packaging/build_debs.py`) and in the docs that name `1.0`.
+- [ ] `git` tree clean on `main`, CI green; draft the release notes and update
+      [KNOWN-ISSUES.md](../architecture/KNOWN-ISSUES.md).
+- [ ] Run the full test suite: `python3 -m pytest` (repo root) and
+      `cd applications/nexoris-control-center && QT_QPA_PLATFORM=offscreen python3 -m pytest -q`.
+
+**Build**
+- [ ] `sudo scripts/build/build-iso.sh core` — then `offensive`, then `professional`.
+- [ ] For each ISO: `scripts/validation/validate-iso.sh <iso>` passes (build checks green,
+      NEXORIS verify hook OK).
+
+**Test (KVM)**
+- [ ] Each ISO: `scripts/validation/boot_test.py <iso> uefi-sb` and `... bios` reach the desktop.
+- [ ] Core (at least): `scripts/validation/install_test.py --iso <iso> --work DIR` installs and the
+      installed system passes inspection (zsh shell, firewall active, AppArmor, AIDE baseline built).
+- [ ] `scripts/validation/luks_install_test.py` passes (full-disk encryption).
+- [ ] Measure Lynis on a booted install (target ≥ 70) and confirm AppArmor is in **enforce**.
+- [ ] Manual: boot/install on real **VMware Workstation** and **VirtualBox**, and on at least one
+      physical machine (UEFI Secure Boot + legacy BIOS); check USB persistence.
+
+**VM images**
+- [ ] Produce OVA/VDI from an installed disk (`scripts/vm/export_vm.py`); import the OVA in both
+      VMware and VirtualBox and confirm CPU/RAM/disk/NIC descriptors and first boot.
+
+**Package repository**
+- [ ] Build the signed archive with the **offline** production key:
+      `scripts/release/build_apt_repo.py --debs build/dist/debs --out build/dist/repo --gnupghome <offline>`.
+- [ ] `scripts/release/verify_apt_repo.py` passes 5/5 (update, offered, download, tamper rejected, restore).
+- [ ] Replace `config/apt/nexoris-archive-keyring.gpg` with the production public key; set `URIs:` in
+      `config/apt/nexoris.sources` to the hosted URL and flip `Enabled: no` → `yes`; rebuild the images so
+      they ship the production trust (re-run the build/test steps if the keyring changed).
+- [ ] Publish the archive at that URL; from a clean install, `sudo apt update` sees the NEXORIS source and
+      an `apt upgrade` of a bumped NEXORIS package succeeds.
+
+**Sign and publish**
+- [ ] Collect all artifacts (ISOs, OVA, VDI, `.packages`) into the release directory.
+- [ ] `scripts/release/sign_release.py --dir <release> --gnupghome <offline>` → `SHA256SUMS`,
+      `SHA256SUMS.gpg`, `SHA256SUMS.asc`, `nexoris-release-key.asc`.
+- [ ] On a second machine, `scripts/release/sign_release.py --verify --dir <release> --keyring
+      nexoris-release-key.asc` passes (and publish the key fingerprint out of band).
+- [ ] Tag the release (`git tag -s vX.Y`), push the tag, upload artifacts to the release page, publish the
+      release notes, and announce the key fingerprint.
+
+---
+
+## 7. Release status (current)
+
 Verified by automation in this project (under QEMU/TCG emulation, no KVM):
 
 - [x] Core ISO builds, passes `validate-iso.sh`, installs to disk, and boots
