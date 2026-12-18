@@ -57,7 +57,7 @@ Built with `build-iso.sh professional` (proxy CA trusted for the in-chroot apt, 
 | Property | Value |
 |---|---|
 | Image | `nexoris-professional-1.0-amd64.hybrid.iso`, 3.65 GB |
-| Catalog tools selected (core+optional+advanced+hardware) | 46 |
+| Catalog tools preinstalled (apt, core+optional+advanced+hardware) | 42 tools / 45 packages |
 | Packages in the image | 2355 |
 | `validate-iso.sh` build checks | **35 passed, 0 failed** |
 | NEXORIS verify hook (branding/packages in chroot) | OK |

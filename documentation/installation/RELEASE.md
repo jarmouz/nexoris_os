@@ -17,11 +17,14 @@ which catalog tools are preinstalled (see `build/live-build/profiles.yaml` and
 `documentation/architecture/TOOL-MATRIX.md`); the desktop, Control Center,
 hardening and branding are identical.
 
-| Edition | Tiers included | Risk classes | Catalog apt tools | Audience |
+| Edition | Tiers included | Risk classes | Preinstalled tools (apt) | Audience |
 |---|---|---|---|---|
-| **Core** | core | passive | ~20 | Everyday use; add tools on demand from the Tool Manager |
-| **Offensive** | core, optional | all | ~34 | Pentest / Red Team with the common toolset preloaded |
-| **Professional** | core, optional, advanced, hardware | all | ~46 | Full Debian-packaged toolset, including advanced and hardware-dependent tools |
+| **Core** | core | passive | 17 (19 pkgs) | Everyday use; add tools on demand from the Tool Manager |
+| **Offensive** | core, optional | all | 38 (41 pkgs) | Pentest / Red Team with the common toolset preloaded |
+| **Professional** | core, optional, advanced, hardware | all | 42 (45 pkgs) | Full Debian-packaged toolset, including advanced and hardware-dependent tools |
+
+Counts are the Debian-packaged (`apt`) tools baked in, out of 82 in the catalog; the other 40 (containers,
+pipx, Go/Rust/Git builds, verified vendor releases) install on demand in any edition.
 
 Tools that Debian does not package (Burp Suite, BloodHound CE, Caldera, Sliver,
 nuclei, subfinder, …) are **not** baked into any edition. They are listed in the
