@@ -31,6 +31,7 @@ BRAND = REPO / "config/branding"
 SEC = REPO / "config/security"
 TERM = REPO / "config/system/terminal"
 INSTALLER = REPO / "config/installer"
+APT = REPO / "config/apt"
 
 
 def source_date_epoch() -> int:
@@ -323,6 +324,12 @@ def build_hardening(work: Path) -> Package:
     p.add(SEC / "aide/50-nexoris.conf", "/etc/aide/aide.conf.d/50-nexoris.conf", conffile=True)
     p.add(SEC / "aide/nexoris-aide-init.service", "/usr/lib/systemd/system/nexoris-aide-init.service")
     p.add(SEC / "lynis/custom.prf", "/etc/lynis/custom.prf", conffile=True)
+    # NEXORIS archive signing key (public half) + deb822 source. The source
+    # ships disabled (Enabled: no) until the archive is publicly hosted; the
+    # keyring shipped here is a DEVELOPMENT key, replaced at release. apt
+    # verifies the repo against this keyring only (Signed-By), never apt-key.
+    p.add(APT / "nexoris-archive-keyring.gpg", "/usr/share/keyrings/nexoris-archive-keyring.gpg")
+    p.add(APT / "nexoris.sources", "/etc/apt/sources.list.d/nexoris.sources", conffile=True)
     p.script("postinst", """
 if [ "$1" = configure ]; then
     if command -v deb-systemd-helper >/dev/null 2>&1; then

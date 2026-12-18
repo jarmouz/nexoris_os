@@ -92,6 +92,42 @@ def test_hardening_security_files_and_postinst(debs):
     assert "/sys/kernel/security/apparmor" in postinst
 
 
+def test_hardening_ships_archive_keyring_and_disabled_source(debs, tmp_path):
+    import io
+    import tarfile
+    deb = debs["nexoris-hardening"]
+    files = contents(deb)
+    keyring = "/usr/share/keyrings/nexoris-archive-keyring.gpg"
+    source = "/etc/apt/sources.list.d/nexoris.sources"
+    assert keyring in files and source in files
+
+    # The deb822 source is admin-editable config; the archive key is a managed
+    # package file, never a conffile (so an upgrade can rotate the key).
+    ctrl = subprocess.run(["dpkg-deb", "--ctrl-tarfile", str(deb)], capture_output=True, check=True).stdout
+    conffiles = tarfile.open(fileobj=io.BytesIO(ctrl)).extractfile("./conffiles").read().decode().split()
+    assert source in conffiles
+    assert keyring not in conffiles
+
+    root = tmp_path / "x"
+    subprocess.run(["dpkg-deb", "-x", str(deb), str(root)], check=True)
+    key = (root / keyring.lstrip("/")).read_bytes()
+    # Dearmored (binary) OpenPGP public-key packet, not ASCII-armored text.
+    assert key[0] in (0x98, 0x99), "keyring must be binary-dearmored, not armored"
+    if shutil.which("gpg"):
+        out = subprocess.run(["gpg", "--no-default-keyring", "--keyring",
+                              str(root / keyring.lstrip("/")), "--list-keys"],
+                             capture_output=True, text=True)
+        assert "pub" in out.stdout
+
+    src = (root / source.lstrip("/")).read_text()
+    fields = dict(line.split(":", 1) for line in src.splitlines()
+                  if ":" in line and not line.startswith("#"))
+    assert fields["Types"].strip() == "deb"
+    assert fields["Enabled"].strip() == "no"          # ships disabled until hosted
+    assert fields["Suites"].strip() == "stable"       # matches build_apt_repo.py default
+    assert fields["Signed-By"].strip() == keyring     # verified against this keyring only
+
+
 def test_branding_diverts_os_release(debs):
     import io
     import tarfile

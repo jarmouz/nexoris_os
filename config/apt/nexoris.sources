@@ -1,0 +1,22 @@
+# NEXORIS OS package repository (deb822 format).
+#
+# This source ships DISABLED (Enabled: no). The NEXORIS archive is not yet
+# publicly hosted, and the keyring installed with the image is a DEVELOPMENT
+# signing key, not the production archive key.
+#
+# To turn on NEXORIS updates once the archive is published:
+#   1. Replace /usr/share/keyrings/nexoris-archive-keyring.gpg with the
+#      PRODUCTION archive public key (exported by build_apt_repo.py at release).
+#   2. Set URIs below to the published repository base URL.
+#   3. Change "Enabled: no" to "Enabled: yes", then run: sudo apt update
+#
+# The signature of this repository is verified against the keyring named in
+# Signed-By only; no system-wide trusted key is used (apt-key is not involved).
+
+Types: deb
+URIs: https://repo.nexoris.invalid/apt
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/nexoris-archive-keyring.gpg
+Enabled: no
