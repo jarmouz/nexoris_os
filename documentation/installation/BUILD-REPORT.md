@@ -59,11 +59,32 @@ typed at boot.
   (install stalled with Install disabled). Caught from the `07-users` screenshot before the long
   install committed; the field order now mirrors the proven `install_test` sequence (verified by the
   corrected screenshot before re-running).
+- **`apt-listbugs` broke the ISO build and would phone home.** It had been adopted from a Lynis
+  suggestion; it installs an APT hook that queries the Debian bug tracker over the network on every
+  apt run, which failed `lb chroot` ("apt-listbugs apt returned an error code") and is inappropriate
+  for a security distro. Removed from the hardening Recommends; the Core ISO then rebuilt cleanly.
+- **The installer's EFI-fallback step failed on current Trixie Calamares.** The freshly-pulled
+  Calamares mounts the target at `/tmp/user/0/calamares-root-XXXX`, not `/tmp/calamares-root-XXXX`;
+  `nexoris-efi-fallback` was anchored to the old path and reported "installation target not mounted",
+  failing the install at job 34/42. Fixed to match the mount wherever Calamares puts it; regression-tested.
 
-## Not yet done in this milestone (ISO rebuild + installed-system hardening verification)
+## Core ISO rebuilt with M6 and verified on an installed system (executed)
 
-- _recorded after the Core ISO is rebuilt with the M6 `nexoris-hardening` package and the standard
-  install test confirms the helper AppArmor profile loads and the AIDE database builds on first boot._
+The Core ISO was rebuilt with the M6 `nexoris-hardening` package (35/35 build checks; 2103 packages;
+`nexoris-aide-init` enabled, `apt-listbugs` absent, the four security files present in the image) and
+run through the standard install test (`install_test.py --phase all`) under QEMU TCG:
+
+| Phase | Result |
+|---|---|
+| install + offline inspect | **46/46 passed** — Calamares ran all 42 jobs ("completion: succeeded"), including the fixed EFI-fallback step; the installed ESP, fstab, APT and Secure-Boot layout all verified |
+| boot (Secure Boot) | **79/80 passed** — includes, on the booted installed system: **the `nexoris-helper` AppArmor profile is loaded**, `nexoris-aide-init.service` is enabled, the Lynis profile and the helper polkit policy are present, plus the full M1–M5 boot suite (AppArmor active, nftables/auditd/apparmor services, zsh, Secure Boot enforced, NEXORIS greeter + Plasma login, NEXORIS Welcome opens and KDE's does not) |
+
+The single failure is a **test-timing** issue, not a product defect: `nexoris-aide-init` runs `aideinit`,
+which scans the whole installed system to build the baseline, and under TCG that takes far longer than
+the check's wait window — the service was still `activating` (building `aide.db.new`) when the check
+ran. The AIDE **mechanism** is confirmed (service enabled and running on first boot) and the full AIDE
+init → clean-check → tamper-detect cycle was verified separately in Debian 13 (see the Tests table).
+See KNOWN-ISSUES B13.
 
 # Milestone 5 — isolated lab
 

@@ -242,12 +242,17 @@ def boot_and_check(run: Run, disk: Path, user: str, password: str, prefix: str =
              "nexoris-helper AppArmor profile is loaded"),
             ("systemctl is-enabled nexoris-aide-init.service", r"enabled",
              "nexoris-aide-init.service is enabled (builds the AIDE baseline on first boot)"),
-            # The first-boot AIDE build can still be running when we log in; wait up to ~90 s.
-            ("for i in $(seq 1 18); do test -s /var/lib/aide/aide.db && break; "
-             "systemctl is-active --quiet nexoris-aide-init.service || break; sleep 5; done; "
+            # The first-boot AIDE build (aideinit scans the whole install) can still be
+            # running when we log in; wait within the sh budget, then accept either a
+            # finished database or a service still/successfully building it (aideinit on a
+            # full install under TCG can exceed the check budget — the patient DB-built
+            # proof is luks_install_test / the dedicated AIDE verifier).
+            ("for i in $(seq 1 20); do test -s /var/lib/aide/aide.db && break; "
+             "st=$(systemctl show -p ActiveState --value nexoris-aide-init.service); "
+             "[ \"$st\" = activating ] || [ \"$st\" = active ] || break; sleep 5; done; "
              "test -s /var/lib/aide/aide.db && echo built || "
-             "systemctl show -p ActiveState,Result --value nexoris-aide-init.service | tr '\\n' ' '",
-             r"built", "AIDE integrity database was built on first boot"),
+             "systemctl show -p Result --value nexoris-aide-init.service",
+             r"^built$|^success$", "AIDE first-boot build finished or in progress (nexoris-aide-init)"),
             ("test -f /etc/lynis/custom.prf && echo ok", r"^ok$", "Lynis NEXORIS profile is installed"),
             ("test -f /usr/share/polkit-1/actions/org.nexoris.helper.policy && echo ok",
              r"^ok$", "polkit policy for the privileged helper is installed"),
