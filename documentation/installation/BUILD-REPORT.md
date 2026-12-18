@@ -4,6 +4,79 @@ Every result in these reports comes from a command that ran; nothing is extrapol
 commands in [BUILDING.md](BUILDING.md) to reproduce them. Host for all milestones: Ubuntu 24.04
 container, 4 vCPU, 15 GiB RAM, **no KVM** (QEMU TCG emulation, 10–30× slower than KVM).
 
+# Milestone 7 — distribution (signed repository, signed checksums, Professional ISO)
+
+## What was built
+
+- **Signed NEXORIS APT repository** (`scripts/release/build_apt_repo.py`): a standard Debian archive
+  (`dists/stable/{Release,InRelease,Release.gpg}`, `main/binary-amd64/Packages{,.gz,.xz}`, `pool/`) built
+  from the NEXORIS `.deb`s and signed with the release key. `--generate-key` creates a throwaway key for CI.
+- **Repository verifier** (`scripts/release/verify_apt_repo.py`): serves the repo over localhost, points apt
+  at it via a `Signed-By` keyring, and asserts the full client path.
+- **Shipped archive trust** in the image: `/usr/share/keyrings/nexoris-archive-keyring.gpg` (public key) and
+  `/etc/apt/sources.list.d/nexoris.sources` (deb822, `Signed-By` the keyring, **`Enabled: no`** until hosted).
+- **Signed release manifest** (`scripts/release/sign_release.py`): one `SHA256SUMS` over the ISOs/VM images,
+  detached + clearsigned; `--verify` checks the signature and every present checksum.
+- **Professional ISO**: the full Debian-packaged toolset edition (tiers core+optional+advanced+hardware).
+- Release documentation: [RELEASE.md](RELEASE.md).
+
+## Signed APT repository (executed)
+
+`verify_apt_repo.py` against a freshly built, `--generate-key`-signed repo:
+
+| Check | Result |
+|---|---|
+| `apt-get update` with the `Signed-By` keyring (signature verified) | PASS |
+| `nexoris-hardening` offered from the repo (`apt-cache policy`) | PASS |
+| `apt-get download nexoris-control-center` (checksum-verified) | PASS |
+| Tampered `Packages`/`Packages.gz`/`Packages.xz` **rejected** (hash ≠ signed Release) | PASS |
+| `apt-get update` succeeds again after restoring the index | PASS |
+| **Total** | **5 passed, 0 failed** |
+
+Packaging tests confirm the image ships the keyring (binary, non-conffile) and the disabled deb822 source
+with `Signed-By` pointing at the keyring (`tests/build/test_packages.py`, 25 passed).
+
+## Signed release checksums (executed)
+
+`sign_release.py` over the **real** Core and Offensive ISOs, then `--verify`:
+
+| Check | Result |
+|---|---|
+| `SHA256SUMS` written; signature `SHA256SUMS.gpg` + `SHA256SUMS.asc` produced | PASS |
+| Core ISO hash matches the previously recorded `.sha256` (`72e758ee…`) | PASS |
+| `--verify`: signature good, both ISO checksums verify | PASS (2 verified) |
+| Unit tests: good / tampered-artifact / tampered-manifest / wrong-key / partial-mirror | PASS (6 passed) |
+
+An artifact tampered after signing fails its checksum while the manifest signature stays valid; a tampered
+manifest or a wrong key fails signature verification (exit 1). Verified directly and in `tests/release/`.
+
+## Professional ISO (executed)
+
+Built with `build-iso.sh professional` (proxy CA trusted for the in-chroot apt, `SOURCE_DATE_EPOCH` pinned):
+
+| Property | Value |
+|---|---|
+| Image | `nexoris-professional-1.0-amd64.hybrid.iso`, 3.65 GB |
+| Catalog tools selected (core+optional+advanced+hardware) | 46 |
+| Packages in the image | 2355 |
+| `validate-iso.sh` build checks | **35 passed, 0 failed** |
+| NEXORIS verify hook (branding/packages in chroot) | OK |
+| Live boot, UEFI **Secure Boot enforced** (OVMF + Microsoft keys), to the NEXORIS desktop | **PASS** (VM alive 1681 s, desktop rendered) |
+
+`boot_test.py uefi-sb` PASSed: the GRUB menu rendered, the default entry booted under enforced Secure Boot,
+and the VM stayed alive through the full screenshot schedule (a crash powers off under `-no-reboot`). The
+captured desktop (`screenshots/m7-professional-live-secureboot.png`) shows the NEXORIS Welcome app with
+**Firewall: Active** (nftables default-deny), **AppArmor: Enabled**, and **Secure Boot: Enabled (enforcing
+signed boot loaders and kernels)**, the branded "Install NEXORIS OS" launcher, and the NEXORIS Plasma theme.
+The Welcome app's "Updates" row reads *Unknown — apt list failed* in this offline boot-test VM (no reachable
+mirror; the NEXORIS source ships disabled), a live-session cosmetic only.
+
+## Not tested in this milestone
+
+- Real VMware Workstation / VirtualBox / hardware (QEMU + structural OVA checks only — B4).
+- A hosted archive: the repository and signing were exercised locally; the source ships disabled (D1–D3).
+- Full install of the Professional edition (the install path is proven on Core; Professional was live-booted).
+
 # Milestone 6 — security hardening
 
 Date: 2026-12-17 · Component: `nexoris-control-center` 0.1.0, `nexoris-hardening` 0.1.0 · Roadmap:

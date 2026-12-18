@@ -514,7 +514,17 @@ VirtualBox runs need those hypervisors and are tracked as manual test cases (`te
 * No third-party APT repositories by default (Trivy, Metasploit and PowerShell repositories are opt-in).
 * Upstream releases installed only after checksum and signature verification (Phase 5 automation).
 * Container images from official publishers; release builds pin images by digest (Phase 7).
-* NEXORIS packages: reproducible builds (tested); NEXORIS APT repository signed with a dedicated key (Phase 9).
+* NEXORIS packages: reproducible builds (tested). **NEXORIS APT repository** built and signed with a
+  dedicated release key by `scripts/release/build_apt_repo.py` (standard Debian archive: signed
+  `Release`/`InRelease`, `Packages{,.gz,.xz}`, `pool/`); verified end-to-end — `apt update`/download
+  succeed via a `Signed-By` keyring and a tampered index is rejected — by `scripts/release/verify_apt_repo.py`
+  (5/5). The image ships the archive keyring to `/usr/share/keyrings/nexoris-archive-keyring.gpg` and a
+  deb822 source to `/etc/apt/sources.list.d/nexoris.sources`, shipped `Enabled: no` until the archive is
+  publicly hosted. The private release key is held OFFLINE and never committed; the committed keyring is a
+  development key, replaced by the production public key at release (M7).
+* Release artifacts (ISOs, OVA, VM images): a single signed `SHA256SUMS` manifest with a detached + clearsigned
+  signature, produced and checked by `scripts/release/sign_release.py` — confirming downloads are authentic,
+  not merely intact (M7).
 
 ### 11.7 Responsible use controls
 * Install-time authorisation acknowledgement for `intrusive`/`exploit` tools, recorded in the activity log.
@@ -536,7 +546,7 @@ VirtualBox runs need those hypervisors and are tracked as manual test cases (`te
 | 6 Workspaces | scan profiles with scope enforcement, Nmap/Nuclei import, findings, evidence UI, PDF reports, ATT&CK planner, custody UI, OSINT collectors | end-to-end engagement on the lab produces a report |
 | 7 Lab | Podman/Compose lab with Juice Shop, DVWA, WebGoat, AD lab guide; snapshots/reset; service stacks | lab fully isolated (tested with nftables counters) |
 | 8 Hardening | helper AppArmor profile (**M6**, complain mode — enforce pending an AppArmor-capable kernel), AIDE (**M6 done**), Lynis profile + baseline (**M6**; ≥70 target not yet measured on a booted install), tested LUKS disk encryption (**M6 done**), Security settings page (**M6 done**); CIS mapping, signed custody chain head (Phase 9) | Lynis ≥ 70 on booted install; security test suite green |
-| 9 Distribution | VMware/VirtualBox OVAs (export pipeline done in Milestone 2), signed SHA256SUMS, NEXORIS APT repo, release docs | release checklist passes on all formats |
+| 9 Distribution | VMware/VirtualBox OVAs (export pipeline **done M2**), signed SHA256SUMS (**M7 done**), signed NEXORIS APT repo + shipped keyring/source (**M7 done, archive not yet hosted**), Professional ISO (**M7**), release docs (**M7**, `RELEASE.md`); real VMware/VirtualBox/hardware testing pending | release checklist passes on all formats |
 
 ---
 
