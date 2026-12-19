@@ -10,9 +10,10 @@ every claim backed by a test that ran.*
 
 In ~3 days an AI coding agent and I took a cybersecurity Linux distribution from nothing to:
 three bootable ISOs (Core, Offensive, Professional) that **install to disk and boot under
-UEFI Secure Boot**, a 17,000-line native control plane, a 234-test suite, an isolated
-container lab, a hardening baseline, and a **signed APT repository**. 32 commits, 291 files,
-~28,000 words of docs.
+UEFI Secure Boot**, a 17,000-line native control plane, a 318-test suite, an isolated
+container lab, a hardening baseline, a **signed APT repository**, and a **CI pipeline that
+builds and publishes the ISOs from a clean machine**. 38 commits, 294 files, ~29,500 words
+of docs.
 
 And — the part most "I built X with AI" posts leave out — a long, specific list of things it
 **could not** do, because they were never tested on anything but an emulator.
@@ -114,6 +115,17 @@ failures — because each one was found by a test that ran, and fixed, and re-te
   a generated list's comment line had been counted, and tools conflated with packages. Corrected to
   the measured 17/38/42 across every document in one commit.
 
+- **"Works on my machine," caught twice by a machine that had never seen the project.** Wiring up a
+  GitHub Actions workflow to build the ISOs on a *pristine* runner was the real test of
+  reproducibility — and the first run died in two places every local build had sailed through.
+  First, `debootstrap` couldn't fetch Debian's `Release` file: the clean container had no `wget`,
+  which debootstrap shells out to, and every machine I'd built on already had it. Then the live
+  initrd came out **without the NEXORIS boot splash** — the stock initramfs hook copies only
+  whichever Plymouth theme is default *when it runs*, and live-build's deferred trigger ordering
+  didn't reliably make ours the default in a from-scratch build. Fixed by shipping a dedicated
+  initramfs hook that copies the theme in directly, independent of ordering. Both are textbook
+  environment bugs — and finding them is the entire reason to build on a machine that starts empty.
+
 Under **QEMU without KVM** (10–30× slower), timing bit back too: the AIDE integrity database, which
 hashes the whole install on first boot, didn't finish inside the test window. That's recorded as a
 known timing artifact, not dressed up as a pass.
@@ -130,6 +142,12 @@ This is the honest ledger, and it's the most useful thing in the post:
 - **The APT repository isn't hosted.** The builder and verifier work (including rejecting a tampered
   index), the keyring and source ship in the image — but the source ships **disabled**, and the
   signing key is a **development** key. A real release needs an offline production key and a host.
+- **The ISOs now have a distribution path — through CI, not this session.** The coding session itself
+  is sandboxed and *cannot* create GitHub releases or push tags; a GitHub Actions workflow does that
+  instead, building each ISO on a clean runner, splitting them past GitHub's 2 GiB asset limit, and
+  publishing a checksummed prerelease. That pipeline is where the two "clean machine" bugs above
+  surfaced. It's a deliberate hand-off: the part that reaches the outside world runs under the
+  user's own account, not the agent's.
 - **Untested paths:** legacy-BIOS install, manual partitioning, USB persistence; a few upstream tools
   (nuclei, Volatility 3) never run on real data in the sandbox; Caldera only exercised via its
   read-only API.
@@ -161,10 +179,10 @@ The agent's job ended exactly where the emulator's reach did.
 | | |
 |---|---|
 | Elapsed time | ~3 days |
-| Commits / files | 32 / 291 |
+| Commits / files | 38 / 294 |
 | Python | ~17,300 lines |
-| Automated tests | 234 |
-| Documentation | ~27,900 words |
+| Automated tests | 318 (317 passed, 1 skipped) |
+| Documentation | ~29,500 words |
 | Tool catalog | 82 tools, 9 categories |
 | Editions / ISOs | 3 (Core, Offensive, Professional) |
 | Verified | builds, installs, Secure-Boot boots, LUKS, lab isolation, signed repo + checksums — **all under emulation** |
