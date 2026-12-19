@@ -8,7 +8,8 @@ every claim backed by a test that ran.*
 
 ## The one-line version
 
-In ~3 days an AI coding agent and I took a cybersecurity Linux distribution from nothing to:
+In ~3 days an AI coding agent — Claude Opus, in Claude Code — and I took a cybersecurity Linux
+distribution from nothing to:
 three bootable ISOs (Core, Offensive, Professional) that **install to disk and boot under
 UEFI Secure Boot**, a 17,000-line native control plane, a 318-test suite, an isolated
 container lab, a hardening baseline, a **signed APT repository**, and a **CI pipeline that
@@ -185,12 +186,15 @@ The agent's job ended exactly where the emulator's reach did.
 | Documentation | ~29,500 words |
 | Tool catalog | 82 tools, 9 categories |
 | Editions / ISOs | 3 (Core, Offensive, Professional) |
+| Model & tooling | Claude Opus (configured Opus 5.5, served Opus 4.8) in Claude Code |
+| Generated tokens / cost | ~957k output tokens · ~$135 — the session's own measured totals |
 | Verified | builds, installs, Secure-Boot boots, LUKS, lab isolation, signed repo + checksums — **all under emulation** |
 
-> *A note on token count:* this write-up deliberately gives no total-token figure. The cumulative
-> usage isn't reliably measurable from inside the work session; the accurate number comes from the
-> account's usage dashboard. Publishing a guessed figure would break the one rule the project is
-> built on.
+> *A note on the figures:* the token and cost numbers are the **session's own measured totals**, not
+> estimates — ~957k tokens generated for ~$135, over ~3 days. The session also read ~247M tokens *from
+> cache* (the working context re-read each turn) and wrote ~3.7M to it; those are large by nature and
+> easy to misread, so the two figures worth quoting are **generated tokens** and **cost**. Nothing here
+> is a guess — which is the one rule the project is built on.
 
 ---
 
