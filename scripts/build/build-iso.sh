@@ -94,6 +94,27 @@ run_stage() {
 run_stage bootstrap '^(E:|W:)'
 [ "$USE_CA" = 1 ] && inject_ca
 run_stage chroot '^E:|NEXORIS|hook:'
+
+# live-build's chroot_hacks ends the chroot stage with `update-initramfs -k all
+# -t -u`. In the clean CI container that takeover (-t) rebuild drops the NEXORIS
+# Plymouth theme our hook added (reproduced only in CI, not on developer hosts).
+# `lb binary` only copies chroot/boot/initrd.img into the ISO, so rebuild the
+# chroot initrd once more here WITHOUT -t -- which keeps the theme -- before the
+# binary stage runs. This is the authoritative fix; the chroot hook is a belt.
+rebuild_chroot_initrd() {
+    local pat='themes/nexoris/nexoris.plymouth' i
+    [ -e chroot/usr/share/plymouth/themes/nexoris/nexoris.plymouth ] || return 0
+    for m in proc sys dev; do mount --rbind "/$m" "chroot/$m" 2>/dev/null || true; done
+    chroot chroot plymouth-set-default-theme nexoris >/dev/null 2>&1 || true
+    chroot chroot update-initramfs -u -k all 2>&1 | tail -n 3 || true
+    for m in dev sys proc; do umount -R "chroot/$m" 2>/dev/null || true; done
+    for i in chroot/boot/initrd.img-*; do
+        [ -e "$i" ] || continue
+        log "post-chroot rebuild $(basename "$i"): theme=$(lsinitramfs "$i" 2>/dev/null | grep -c "$pat" || true)"
+    done
+}
+rebuild_chroot_initrd
+
 run_stage binary '^E:'
 
 ISO="$WORK/nexoris-${PROFILE}-${NEXORIS_VERSION}-amd64.hybrid.iso"
