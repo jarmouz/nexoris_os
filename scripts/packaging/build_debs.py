@@ -233,6 +233,30 @@ def build_branding(work: Path) -> Package:
         for img in plymouth_art.write_theme_images(Path(tmp) / "plymouth"):
             p.add(img, f"{ply}/{img.name}")
         p.add(BRAND / "plymouth/nexoris.plymouth", f"{ply}/nexoris.plymouth")
+        # initramfs-tools hook: copy the NEXORIS theme (and the two-step/label
+        # plugins it needs) into every initramfs, and make it the default inside
+        # the image. The stock plymouth hook only copies whichever theme is
+        # default when update-initramfs runs; under live-build's deferred
+        # trigger ordering that is not reliably ours, so we include it directly.
+        p.write("/usr/share/initramfs-tools/hooks/nexoris-plymouth", """#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+theme=/usr/share/plymouth/themes/nexoris
+[ -d "$theme" ] || exit 0
+mkdir -p "$DESTDIR$theme"
+cp -a "$theme/." "$DESTDIR$theme/"
+for plugin in two-step label; do
+    for so in /usr/lib/*/plymouth/$plugin.so; do
+        [ -e "$so" ] && copy_file plugin "$so"
+    done
+done
+# Make NEXORIS the active theme inside the initramfs regardless of the host default.
+mkdir -p "$DESTDIR/usr/share/plymouth/themes"
+ln -sf nexoris/nexoris.plymouth "$DESTDIR/usr/share/plymouth/themes/default.plymouth"
+exit 0
+""", 0o755)
         grub = Path(tmp) / "grub.png"
         render_png(BRAND / "wallpaper/nexoris-wallpaper.svg", grub, 1920, 1080)
         p.add(grub, "/usr/share/nexoris/branding/grub-background.png")

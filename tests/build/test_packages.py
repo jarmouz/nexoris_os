@@ -206,6 +206,24 @@ def test_branding_ships_nexoris_global_theme(debs, tmp_path):
     assert (tmp_path / "usr/share/wallpapers/Nexoris/metadata.json").exists()
 
 
+def test_branding_ships_initramfs_plymouth_hook(debs, tmp_path):
+    # The live initrd must carry the NEXORIS Plymouth theme regardless of which
+    # theme happens to be the default when update-initramfs runs (live-build
+    # defers the branding package's trigger). A dedicated initramfs-tools hook
+    # copies the theme in directly; validate-iso.sh checks the result in the ISO.
+    files = contents(debs["nexoris-branding"])
+    hook = "/usr/share/initramfs-tools/hooks/nexoris-plymouth"
+    assert hook in files, "initramfs hook missing from nexoris-branding"
+    assert files[hook][0].startswith("-rwxr-xr-x"), f"hook must be executable, got {files[hook][0]}"
+    subprocess.run(["dpkg-deb", "-x", str(debs["nexoris-branding"]), str(tmp_path)], check=True)
+    body = (tmp_path / hook.lstrip("/")).read_text()
+    # Copies the theme tree and makes NEXORIS the default inside the image.
+    assert "/usr/share/plymouth/themes/nexoris" in body
+    assert "default.plymouth" in body
+    # Must parse as POSIX sh.
+    subprocess.run(["sh", "-n", str(tmp_path / hook.lstrip("/"))], check=True)
+
+
 INSTALLER_CFG = "/usr/share/nexoris/installer"
 
 
