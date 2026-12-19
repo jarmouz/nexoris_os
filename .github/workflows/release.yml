@@ -90,6 +90,12 @@ jobs:
               build/dist/iso/nexoris-${{ matrix.edition }}-1.0-amd64.hybrid.iso
           '
 
+      - name: Take ownership of the build output
+        # The ISO is built inside a root Docker container on the mounted volume,
+        # so build/dist is owned by root; later steps run as the runner user and
+        # must be able to write there (split, rm).
+        run: sudo chown -R "$(id -u):$(id -g)" build/dist
+
       - name: Checksum, then split if over 2 GiB
         run: |
           cd build/dist/iso
