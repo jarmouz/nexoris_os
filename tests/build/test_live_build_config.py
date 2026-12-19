@@ -144,6 +144,19 @@ def test_bootloader_menus_use_nexoris_theme():
     assert "#ff00d4ff" in stdmenu
 
 
+def test_initramfs_rebuild_hook_runs_after_packages():
+    # packages.chroot .debs install in chroot_install-packages, AFTER chroot_linux-image
+    # has already built the initrd. A late chroot hook must rebuild it, or the live
+    # initrd ships without the NEXORIS Plymouth splash (validate-iso.sh checks this).
+    hook = LB / "config/hooks/normal/0700-nexoris-initramfs.hook.chroot"
+    assert hook.exists() and hook.stat().st_mode & 0o111
+    body = hook.read_text()
+    assert "update-initramfs -u" in body
+    assert "plymouth-set-default-theme nexoris" in body
+    # Must sort after the branding/identity hooks (05xx) so branding is already installed.
+    assert hook.name > "0520"
+
+
 def test_console_identity_hook():
     hook = LB / "config/hooks/normal/0520-nexoris-identity.hook.chroot"
     assert hook.stat().st_mode & 0o111

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Rebuild the initramfs after the NEXORIS packages are installed.
+#
+# live-build builds the live initrd in chroot_linux-image, which runs BEFORE
+# chroot_install-packages installs our packages.chroot .debs (nexoris-branding
+# ships the Plymouth theme, selects it as default, and ships an initramfs hook).
+# The branding package's update-initramfs trigger is not reliably processed in a
+# clean, uncached build, so the live initrd can ship without the NEXORIS splash.
+#
+# chroot_hooks runs AFTER chroot_install-packages, so force one rebuild here,
+# with the branding present. The binary stage then copies this themed initrd to
+# live/initrd.img. (scripts/validation/validate-iso.sh checks the result.)
+set -e
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme nexoris || true
+fi
+
+rebuilt=0
+for moddir in /lib/modules/*; do
+    kv=${moddir##*/}
+    if [ -e "/boot/vmlinuz-$kv" ] && [ -e "/boot/initrd.img-$kv" ]; then
+        echo "nexoris hook: rebuilding initramfs for $kv"
+        update-initramfs -u -k "$kv"
+        rebuilt=1
+    fi
+done
+
+if [ "$rebuilt" = 0 ]; then
+    echo "nexoris hook: no built initramfs found to refresh" >&2
+fi
