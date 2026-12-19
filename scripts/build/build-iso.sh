@@ -96,24 +96,22 @@ run_stage bootstrap '^(E:|W:)'
 run_stage chroot '^E:|NEXORIS|hook:'
 
 # live-build's chroot_hacks ends the chroot stage with `update-initramfs -k all
-# -t -u`. In the clean CI container that takeover (-t) rebuild drops the NEXORIS
-# Plymouth theme our hook added (reproduced only in CI, not on developer hosts).
-# `lb binary` only copies chroot/boot/initrd.img into the ISO, so rebuild the
-# chroot initrd once more here WITHOUT -t -- which keeps the theme -- before the
-# binary stage runs. This is the authoritative fix; the chroot hook is a belt.
-rebuild_chroot_initrd() {
+# -t -u`. In the clean CI container that takeover (-t) run leaves the live initrd
+# without the NEXORIS Plymouth theme, and no later update-initramfs call can
+# re-add it (reproduced: a no-`-t` rebuild afterwards still yields theme=0).
+# `lb binary` only copies chroot/boot/initrd.img into the ISO, so splice the
+# theme straight into the chroot initrd's cpio here -- independent of
+# update-initramfs and its hooks -- before the binary stage runs.
+inject_initrd_theme() {
     local pat='themes/nexoris/nexoris.plymouth' i
     [ -e chroot/usr/share/plymouth/themes/nexoris/nexoris.plymouth ] || return 0
-    for m in proc sys dev; do mount --rbind "/$m" "chroot/$m" 2>/dev/null || true; done
-    chroot chroot plymouth-set-default-theme nexoris >/dev/null 2>&1 || true
-    chroot chroot update-initramfs -u -k all 2>&1 | tail -n 3 || true
-    for m in dev sys proc; do umount -R "chroot/$m" 2>/dev/null || true; done
     for i in chroot/boot/initrd.img-*; do
         [ -e "$i" ] || continue
-        log "post-chroot rebuild $(basename "$i"): theme=$(lsinitramfs "$i" 2>/dev/null | grep -c "$pat" || true)"
+        "$REPO/scripts/build/inject-initrd-theme.sh" "$i" chroot || die "initrd theme injection failed for $(basename "$i")"
+        log "post-chroot $(basename "$i"): theme=$(lsinitramfs "$i" 2>/dev/null | grep -c "$pat" || true)"
     done
 }
-rebuild_chroot_initrd
+inject_initrd_theme
 
 run_stage binary '^E:'
 
