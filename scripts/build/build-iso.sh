@@ -99,6 +99,24 @@ run_stage binary '^E:'
 ISO="$WORK/nexoris-${PROFILE}-${NEXORIS_VERSION}-amd64.hybrid.iso"
 [ -f "$ISO" ] || die "ISO was not produced; see $WORK/build.log"
 
+# 4b. Diagnostic: trace the NEXORIS Plymouth theme from the chroot initrd into the
+# ISO's live initrd, so a validation failure here is debuggable from the build log.
+pat='themes/nexoris/nexoris.plymouth'
+for i in "$WORK"/chroot/boot/initrd.img-*; do
+    [ -e "$i" ] || continue
+    log "chroot $(basename "$i"): theme=$(lsinitramfs "$i" 2>/dev/null | grep -c "$pat" || true)"
+done
+for i in "$WORK"/binary/live/initrd.img*; do
+    [ -e "$i" ] || continue
+    log "binary/live/$(basename "$i"): theme=$(lsinitramfs "$i" 2>/dev/null | grep -c "$pat" || true)"
+done
+xorriso -osirrox on -indev "$ISO" -extract /live/initrd.img "$WORK/iso-initrd.img" >/dev/null 2>&1 || true
+if [ -s "$WORK/iso-initrd.img" ]; then
+    log "ISO /live/initrd.img: size=$(du -h "$WORK/iso-initrd.img" | cut -f1) theme=$(lsinitramfs "$WORK/iso-initrd.img" 2>/dev/null | grep -c "$pat" || true)"
+else
+    log "ISO /live/initrd.img: extraction produced no file"
+fi
+
 # 5. Validate and publish
 log "validating $ISO"
 "$REPO/scripts/validation/validate-iso.sh" "$ISO"
