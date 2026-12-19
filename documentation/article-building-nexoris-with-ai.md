@@ -1,0 +1,194 @@
+# Building a Linux distribution with an AI pair — what actually worked, and what didn't
+
+*A field report on NEXORIS OS: a Debian 13 security distribution taken from an empty
+folder to three bootable, installable, Secure-Boot ISOs — in about three days, with
+every claim backed by a test that ran.*
+
+---
+
+## The one-line version
+
+In ~3 days an AI coding agent and I took a cybersecurity Linux distribution from nothing to:
+three bootable ISOs (Core, Offensive, Professional) that **install to disk and boot under
+UEFI Secure Boot**, a 17,000-line native control plane, a 234-test suite, an isolated
+container lab, a hardening baseline, and a **signed APT repository**. 32 commits, 291 files,
+~28,000 words of docs.
+
+And — the part most "I built X with AI" posts leave out — a long, specific list of things it
+**could not** do, because they were never tested on anything but an emulator.
+
+That honesty is the whole point of this write-up. The interesting result isn't "AI built a
+distro." It's *where the line fell* between what an agent can genuinely deliver and verify, and
+what still needs real hardware and a human.
+
+---
+
+## What NEXORIS OS is (and isn't)
+
+It's a **distribution**, built on Debian 13 — the same category as Kali or Parrot. It is **not**
+a new operating system: the Linux kernel, systemd, APT, GRUB, the signed Secure Boot shim, KDE
+Plasma and the security tools themselves all come straight from Debian. Writing a genuinely new
+OS would take years and would throw away Debian's security updates and package signing — the
+wrong trade for a security distro.
+
+What the project *adds* on top of Debian:
+
+- **NEXORIS Control Center** — a PySide6 desktop app: live system dashboard, a Security Tool
+  Manager, and Pentest / Red Team / DFIR / OSINT workspaces (scope-enforced scans, findings with
+  CVSS, evidence and chain of custody, an offline MITRE ATT&CK browser, PDF reports).
+- A **privileged helper** with a polkit policy — the single audited entry point for root actions,
+  validated against a root-owned allow-list. The GUI never runs shell strings.
+- A **security baseline** — nftables default-deny firewall, AppArmor, auditd, AIDE integrity
+  monitoring, a Lynis profile, tested LUKS full-disk encryption, hardened SSH defaults.
+- An **isolated lab** — Juice Shop, DVWA, WebGoat and a Samba Active Directory training domain on
+  a no-route-out Podman network, plus a Metasploitable VM, with snapshots and reset.
+- The **build and release machinery** — live-build ISO profiles, a VM/OVA export pipeline, a
+  signed APT repository builder, and signed `SHA256SUMS`.
+
+Three editions are built from one tree; they differ only in which tools are preinstalled (Core 17,
+Offensive 38, Professional 42, out of an 82-tool catalog).
+
+---
+
+## How the work was organised: milestones, not vibes
+
+The single biggest factor in getting something real was refusing to "generate the whole OS." The
+work went in seven milestones, each ending in a build, a test run, and an honest report:
+
+1. **Architecture** — package selection, tool compatibility matrix, GUI structure, DB schema, risks.
+2. **Debian foundation** — live-build tree; ISO boots to Plasma under BIOS and UEFI; Calamares installs.
+3. **Visual identity** — Plymouth splash, SDDM login, icons, a NEXORIS welcome app replacing KDE's.
+4. **Control Center** — dashboard, tool manager, the four workspaces, PDF reporting.
+5. **Toolkit** — modular installers with checksum/signature verification; update tracking.
+6. **Isolated lab** — the container/VM lab, proven isolated with firewall counters.
+7. **Hardening + distribution** — AppArmor/AIDE/Lynis/LUKS, then the signed repo, signed checksums,
+   Professional ISO and release docs.
+
+Each milestone had explicit **exit criteria** ("ISO boots to Plasma in QEMU BIOS and OVMF;
+Calamares installs to disk"). A milestone wasn't "done" because the code looked right — it was done
+when a command proved it.
+
+---
+
+## The rule that made it trustworthy
+
+One rule shaped everything: **never claim functionality without testing, and never report a test as
+passed unless it actually ran.** The dashboard measures the real system or shows "Unknown" and why —
+it never simulates. Every number in the build report comes from a command whose output was captured.
+
+This sounds obvious. It is not how most AI-generated projects behave; the default failure mode is a
+confident "✅ it works" over code that was never executed. Holding the line here is what separates a
+demo from something you could hand to a skeptic.
+
+---
+
+## The best part: the bugs it caught (and that caught it)
+
+A build report full of green checks is boring and a little suspicious. The real story is in the
+failures — because each one was found by a test that ran, and fixed, and re-tested.
+
+- **The installed system wouldn't have booted once imported as a VM.** The EFI *fallback* boot file
+  was the wrong loader. A boot with an empty firmware boot list exposed it; a new installer step
+  fixed it. Then a later Debian update **moved the Calamares mount path** (`/tmp/calamares-root-…` →
+  `/tmp/user/0/calamares-root-…`) and broke the fix again — now matched wherever it mounts, with a
+  regression test.
+
+- **A hardening dependency phoned home and broke the build.** `apt-listbugs`, adopted from a Lynis
+  suggestion, installs an APT hook that queries Debian's bug tracker over the network on *every* apt
+  run. On a security distro that's unwanted egress, and it broke offline/sandboxed builds. Removed.
+
+- **Secure Boot status read "Unknown"** on a system where it was actually enforcing — a wrong
+  identifier in the detection code. The final image reports "Enabled."
+
+- **PDF reports failed text search.** "fi" was stored as a single ligature character, so searching a
+  report for "file" found nothing. Fixed in the PDF text layer.
+
+- **The AD training domain crashed under rootless Podman** — its user-ID range fell outside the
+  mapped IDs. Moved the range; the domain controller then served LDAP to the attack box while egress
+  stayed blocked.
+
+- **Two catalog tools no longer build on Debian 13** (theHarvester, feroxbuster), and one (`httpx`)
+  collided with an unrelated Debian program of the same name. Caught by an install/remove harness.
+
+- **Meta-honesty:** while writing the README I discovered my *own* earlier tool counts were wrong —
+  a generated list's comment line had been counted, and tools conflated with packages. Corrected to
+  the measured 17/38/42 across every document in one commit.
+
+Under **QEMU without KVM** (10–30× slower), timing bit back too: the AIDE integrity database, which
+hashes the whole install on first boot, didn't finish inside the test window. That's recorded as a
+known timing artifact, not dressed up as a pass.
+
+---
+
+## Where the line fell: what AI could *not* do here
+
+This is the honest ledger, and it's the most useful thing in the post:
+
+- **No real hardware, ever.** Everything ran under QEMU/TCG emulation. Not once on a physical
+  machine, real **VMware Workstation**, or **VirtualBox** — only structural checks of the OVA and
+  QEMU boots.
+- **The APT repository isn't hosted.** The builder and verifier work (including rejecting a tampered
+  index), the keyring and source ship in the image — but the source ships **disabled**, and the
+  signing key is a **development** key. A real release needs an offline production key and a host.
+- **Untested paths:** legacy-BIOS install, manual partitioning, USB persistence; a few upstream tools
+  (nuclei, Volatility 3) never run on real data in the sandbox; Caldera only exercised via its
+  read-only API.
+- **Security hardening not fully proven:** AppArmor runs in *complain* mode (no AppArmor-enforcing
+  kernel was available); the Lynis ≥70 target hasn't been measured on a booted install.
+
+None of these are hidden. They live in a `KNOWN-ISSUES.md` with stable IDs, linked from the README.
+The agent's job ended exactly where the emulator's reach did.
+
+---
+
+## What I'd tell someone trying this
+
+1. **Build on a real foundation.** "Make a new OS" is a trap; "make a distribution on Debian" is
+   achievable and keeps you inside a signed, maintained supply chain.
+2. **Work in milestones with executable exit criteria.** The phrase "it's done when a command proves
+   it" is worth more than any amount of planning prose.
+3. **Make honesty a hard rule, in writing.** "Never claim what wasn't tested" has to be stated and
+   enforced, or you get a beautiful report of things that never ran.
+4. **Treat the agent's confidence as a hypothesis, not a result.** The value showed up when tests
+   contradicted the code — including the agent's own mistakes.
+5. **Know where the sandbox stops.** No KVM, no real hardware, no hosting. Plan for a human to pick
+   up those steps; don't let the write-up imply they're done.
+
+---
+
+## Numbers
+
+| | |
+|---|---|
+| Elapsed time | ~3 days |
+| Commits / files | 32 / 291 |
+| Python | ~17,300 lines |
+| Automated tests | 234 |
+| Documentation | ~27,900 words |
+| Tool catalog | 82 tools, 9 categories |
+| Editions / ISOs | 3 (Core, Offensive, Professional) |
+| Verified | builds, installs, Secure-Boot boots, LUKS, lab isolation, signed repo + checksums — **all under emulation** |
+
+> *A note on token count:* this write-up deliberately gives no total-token figure. The cumulative
+> usage isn't reliably measurable from inside the work session; the accurate number comes from the
+> account's usage dashboard. Publishing a guessed figure would break the one rule the project is
+> built on.
+
+---
+
+## Is it production-ready?
+
+**No — and that's stated plainly everywhere.** It's an early, dependent distribution: no hosted
+update repository yet, and no real-hardware validation. What it *is*: a complete, reproducible,
+independently branded Debian derivative whose every claim is backed by a test you can re-run from
+the repo. The remaining work before a 1.0 is mostly the part the emulator can't do — real hardware,
+real hypervisors, and hosting the signed archive.
+
+That, honestly, is the most interesting finding of all: an AI pair can carry a project like this
+remarkably far — right up to the edge of the physical world, and no further.
+
+---
+
+*NEXORIS OS — Master the Cyber Domain. The full source, build scripts, test suite, build report and
+known-issues list are in the repository; nothing in this article is extrapolated beyond what those
+record.*
