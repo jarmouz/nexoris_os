@@ -1,20 +1,18 @@
 #!/bin/sh
-# Rebuild the initramfs after the NEXORIS packages are installed, so the live
-# initrd carries the NEXORIS Plymouth theme.
+# Ensure the live initrd carries the NEXORIS Plymouth theme.
 #
-# live-build builds the live initrd in chroot_linux-image, which runs BEFORE
-# chroot_install-packages installs our packages.chroot .debs. chroot_hooks runs
-# after, so force a rebuild here with the branding present. The binary stage then
-# copies this themed initrd to live/initrd.img (validate-iso.sh checks it).
+# live-build builds the initrd in chroot_linux-image, BEFORE our packages.chroot
+# .debs are installed in chroot_install-packages. chroot_hooks runs after, so we
+# rebuild here with the branding present. But chroot_hacks then runs once more:
 #
-# This also prints diagnostics: the CI build (clean Debian container) produced a
-# themed initrd on some hosts but not others, so make the inputs visible.
+#     update-initramfs -k all -t -u
+#
+# In the clean CI container that -t (takeover) rebuild drops the theme our hook
+# added (reproduced: chroot initrd theme=1 right after this hook, theme=0 after
+# chroot_hacks). live-build skips that rebuild when the initrd is already marked
+# regenerated, so rebuild the themed initrd here and set that marker.
 set -e
 pat='usr/share/plymouth/themes/nexoris/nexoris.plymouth'
-
-echo "nexoris hook: theme file -> $(ls -l /usr/share/plymouth/themes/nexoris/nexoris.plymouth 2>&1)"
-echo "nexoris hook: initramfs hook -> $(ls -l /usr/share/initramfs-tools/hooks/nexoris-plymouth 2>&1)"
-echo "nexoris hook: default theme -> $(plymouth-set-default-theme 2>&1 || true)"
 
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme nexoris || true
@@ -24,6 +22,10 @@ for moddir in /lib/modules/*; do
     kv=${moddir##*/}
     [ -e "/boot/vmlinuz-$kv" ] && [ -e "/boot/initrd.img-$kv" ] || continue
     echo "nexoris hook: rebuilding initramfs for $kv"
-    update-initramfs -u -k "$kv" -v 2>&1 | grep -iE "nexoris|plymouth/themes" | head -n 20 || true
+    update-initramfs -u -k "$kv"
     echo "nexoris hook: theme entries in initrd $kv -> $(lsinitramfs "/boot/initrd.img-$kv" 2>/dev/null | grep -c "$pat" || true)"
 done
+
+# Tell live-build's chroot_hacks the initramfs is already regenerated, so its
+# `update-initramfs -k all -t -u` does not run and overwrite the themed initrd.
+: > /initrd.img_has_already_been_regenerated
