@@ -8,7 +8,7 @@ if [ "${VERSION_CODENAME:-}" != trixie ]; then
 fi
 apt-get update
 apt-get install -y --no-install-recommends \
-    live-build debootstrap debian-archive-keyring xorriso squashfs-tools mtools dosfstools \
+    live-build debootstrap debian-archive-keyring ca-certificates wget xorriso squashfs-tools mtools dosfstools \
     isolinux syslinux-common grub-efi-amd64-bin grub-pc-bin cpio rsync git dpkg-dev \
     python3 python3-yaml python3-jsonschema python3-psutil python3-pytest \
     python3-pyside6.qtcore python3-pyside6.qtgui python3-pyside6.qtwidgets python3-pyside6.qtsvg \
