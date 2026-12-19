@@ -1,0 +1,146 @@
+name: Release ISOs
+
+# Build the NEXORIS OS ISOs and publish them as a GitHub release.
+#
+# Release creation is permitted here (GITHUB_TOKEN with contents: write), unlike a
+# Claude Code cloud session, which GitHub refuses. Each ISO is built in a Debian 13
+# container, split into <2 GiB parts (GitHub's per-asset limit) when needed, and
+# uploaded to a prerelease along with SHA256SUMS and REASSEMBLE.txt.
+#
+# Trigger by pushing a tag (e.g. `git tag v1.0 && git push origin v1.0`) or run it
+# manually from the Actions tab (workflow_dispatch) with a tag name.
+#
+# NOTE: authored but not executed from the development session — review the first
+# run. Building three ISOs takes a while and needs the disk-cleanup step below.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create (e.g. v1.0)'
+        required: true
+        default: 'v1.0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the draft prerelease (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $TAG already exists; reusing it"
+          else
+            cat > notes.md <<EOF
+          ## NEXORIS OS — Master the Cyber Domain.
+
+          A Debian 13 based cybersecurity distribution (Core / Offensive / Professional).
+
+          **Downloading:** ISOs over 2 GiB are uploaded in parts (\`*.part-aa\`, \`*.part-ab\`, …).
+          Download every part of an edition, rejoin with \`cat\`, then \`sha256sum -c SHA256SUMS\`
+          (see \`REASSEMBLE.txt\`).
+
+          **Status — pre-release:** tested under emulation; not yet on real hardware, VMware or
+          VirtualBox (see \`KNOWN-ISSUES.md\`). VM/live login \`nexoris\`/\`nexoris\` — change it at
+          first login. Hybrid BIOS+UEFI, amd64.
+          EOF
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+              --title "NEXORIS OS ${TAG#v}" --notes-file notes.md --draft --prerelease
+          fi
+
+  build:
+    needs: create-release
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [core, offensive, professional]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Build and validate the ${{ matrix.edition }} ISO (Debian 13)
+        run: |
+          docker run --rm --privileged -v "$PWD":/src -w /src debian:trixie bash -euc '
+            apt-get update
+            scripts/installation/install-build-deps.sh
+            scripts/build/build-iso.sh ${{ matrix.edition }}
+            scripts/validation/validate-iso.sh \
+              build/dist/iso/nexoris-${{ matrix.edition }}-1.0-amd64.hybrid.iso
+          '
+
+      - name: Checksum, then split if over 2 GiB
+        run: |
+          cd build/dist/iso
+          f="nexoris-${{ matrix.edition }}-1.0-amd64.hybrid.iso"
+          sha256sum "$f" > "../../../sha-${{ matrix.edition }}.txt"
+          if [ "$(stat -c%s "$f")" -gt $((2*1024*1024*1024)) ]; then
+            split -b 1900M "$f" "$f.part-"
+            rm -f "$f"
+          fi
+
+      - name: Upload ISO assets to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
+            build/dist/iso/nexoris-${{ matrix.edition }}-1.0-amd64.hybrid.iso*
+
+      - name: Stash this edition's checksum line
+        uses: actions/upload-artifact@v4
+        with:
+          name: sha-${{ matrix.edition }}
+          path: sha-${{ matrix.edition }}.txt
+          retention-days: 1
+
+  finalize:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect the per-edition checksum lines
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sha-*
+          merge-multiple: true
+          path: sums
+      - name: Assemble SHA256SUMS + REASSEMBLE.txt and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat sums/sha-*.txt | sort > SHA256SUMS
+          echo "=== SHA256SUMS ==="; cat SHA256SUMS
+          cat > REASSEMBLE.txt <<'EOF'
+          NEXORIS OS — reassembling split ISO parts
+          =========================================
+          An ISO over 2 GiB is uploaded as <iso>.part-aa, <iso>.part-ab, ...
+          Rejoin the parts of one edition in order, then verify:
+
+            cat nexoris-core-1.0-amd64.hybrid.iso.part-* > nexoris-core-1.0-amd64.hybrid.iso
+            sha256sum -c SHA256SUMS      # must print "OK" for each ISO
+
+          Repeat for the offensive and professional editions.
+          EOF
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber SHA256SUMS REASSEMBLE.txt
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
+          echo "published: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
